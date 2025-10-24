@@ -1,0 +1,3847 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>محاكي الاختراق المتقدم - Advanced Hacker Simulator</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Courier New', monospace;
+  background: #000;
+  color: #0f0;
+  overflow: hidden;
+  height: 100vh;
+  cursor: default;
+}
+
+/* خلفية سطح المكتب المتحركة */
+#desktop {
+  width: 100%;
+  height: 100vh;
+  background: linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #0a0a0a 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+#desktop::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: 
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 255, 0, 0.03) 2px,
+      rgba(0, 255, 0, 0.03) 4px
+    );
+  animation: scan-lines 8s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes scan-lines {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(4px); }
+}
+
+/* Matrix Rain Effect */
+#matrix-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.15;
+}
+
+@keyframes matrix-rain {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(100px); }
+}
+
+/* شريط المهام */
+#taskbar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  background: linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%);
+  border-top: 1px solid rgba(0, 255, 0, 0.3);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  z-index: 10000;
+  box-shadow: 
+    0 -4px 20px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(0, 255, 0, 0.1);
+}
+
+#start-button {
+  background: rgba(0, 0, 0, 0.8);
+  color: #0f0;
+  border: 1px solid rgba(0, 255, 0, 0.5);
+  padding: 8px 20px;
+  margin-right: 12px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  letter-spacing: 1px;
+}
+
+#start-button:hover {
+  background: rgba(0, 255, 0, 0.15);
+  border-color: #0f0;
+  box-shadow: 
+    0 0 15px rgba(0, 255, 0, 0.4),
+    0 4px 12px rgba(0, 0, 0, 0.4);
+  transform: translateY(-1px);
+}
+
+#start-button:active {
+  transform: translateY(0);
+}
+
+.taskbar-item {
+  background: #000;
+  color: #0f0;
+  border: 1px solid #0f0;
+  padding: 5px 10px;
+  margin-left: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  border-radius: 3px;
+  transition: all 0.3s;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.taskbar-item:hover,
+.taskbar-item.active {
+  background: #0f0;
+  color: #000;
+  box-shadow: 0 0 10px #0f0;
+}
+
+/* النوافذ */
+.window {
+  position: absolute;
+  background: rgba(10, 10, 10, 0.98);
+  border: 1px solid #0f0;
+  border-radius: 8px;
+  min-width: 300px;
+  min-height: 200px;
+  box-shadow: 
+    0 8px 32px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(0, 255, 0, 0.2),
+    inset 0 1px 0 rgba(0, 255, 0, 0.1);
+  display: none;
+  flex-direction: column;
+  backdrop-filter: blur(10px);
+  transition: all 0.2s ease;
+  will-change: transform;
+}
+
+.window.dragging {
+  cursor: move;
+  opacity: 0.9;
+  box-shadow: 0 0 30px rgba(0, 255, 0, 0.8);
+}
+
+.window.active {
+  display: flex !important;
+  z-index: 1000;
+  box-shadow: 0 0 30px rgba(0, 255, 0, 0.8);
+  animation: windowAppear 0.3s ease-out;
+}
+
+@keyframes windowAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.window-header {
+  background: linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%);
+  color: #0f0;
+  padding: 10px 12px;
+  cursor: move;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(0, 255, 0, 0.3);
+  font-weight: 600;
+  font-size: 13px;
+  user-select: none;
+  touch-action: none;
+  -webkit-user-drag: none;
+  letter-spacing: 0.5px;
+}
+
+.window-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+}
+
+.window-controls {
+  display: flex;
+  gap: 5px;
+}
+
+.window-control {
+  width: 28px;
+  height: 28px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(0, 255, 0, 0.3);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: #0f0;
+  transition: all 0.2s ease;
+  border-radius: 4px;
+}
+
+.window-control:hover {
+  background: rgba(0, 255, 0, 0.15);
+  border-color: #0f0;
+  box-shadow: 0 0 8px rgba(0, 255, 0, 0.4);
+  transform: scale(1.05);
+}
+
+.window-control:active {
+  transform: scale(0.95);
+}
+
+.window-content {
+  flex: 1;
+  padding: 10px;
+  overflow-y: auto;
+  color: #0f0;
+  position: relative;
+}
+
+/* أيقونات سطح المكتب */
+#desktop-icons {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 20px;
+  z-index: 100;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 100px);
+  overflow-y: auto;
+  overflow-x: visible;
+  padding-right: 5px;
+}
+
+#desktop-icons::-webkit-scrollbar {
+  width: 0px;
+}
+
+#desktop-icons::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#desktop-icons::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+#desktop-icons::-webkit-scrollbar-thumb:hover {
+  background: transparent;
+}
+
+.desktop-icon {
+  text-align: center;
+  cursor: pointer;
+  padding: 12px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+  width: 110px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid transparent;
+}
+
+.desktop-icon:hover {
+  background: rgba(0, 255, 0, 0.1);
+  border: 1px solid rgba(0, 255, 0, 0.5);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 255, 0, 0.3);
+}
+
+.desktop-icon:active {
+  transform: translateY(0);
+}
+
+.icon-image {
+  font-size: 48px;
+  margin-bottom: 8px;
+  color: #0f0;
+  text-shadow: 0 0 10px rgba(0, 255, 0, 0.8);
+}
+
+.icon-label {
+  font-size: 11px;
+  font-weight: 500;
+  text-shadow: 
+    1px 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 8px rgba(0, 255, 0, 0.6);
+  letter-spacing: 0.3px;
+}
+
+/* Terminal Styles */
+.terminal-line {
+  margin: 5px 0;
+  animation: fadeIn 0.3s;
+  text-shadow: 0 0 5px #0f0;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.prompt {
+  color: #0f0;
+  font-weight: bold;
+}
+
+.input-line {
+  display: flex;
+  align-items: center;
+}
+
+input.terminal-input {
+  background: transparent;
+  border: none;
+  color: #0f0;
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  outline: none;
+  flex: 1;
+  margin-left: 5px;
+  text-shadow: 0 0 5px #0f0;
+}
+
+.cursor {
+  display: inline-block;
+  width: 8px;
+  height: 16px;
+  background: #0f0;
+  animation: blink 1s infinite;
+  margin-left: 2px;
+  box-shadow: 0 0 5px #0f0;
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0; }
+}
+
+/* شاشة المراقبة */
+.monitor-display {
+  height: 150px;
+  border: 2px solid #0f0;
+  background: #000;
+  margin: 10px 0;
+  padding: 10px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: inset 0 0 10px rgba(0, 255, 0, 0.3);
+}
+
+.wave-container {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.wave-bar {
+  flex: 1;
+  background: linear-gradient(to top, #0f0, #0a0);
+  animation: wave 1s ease-in-out infinite;
+  box-shadow: 0 0 5px #0f0;
+}
+
+@keyframes wave {
+  0%, 100% { height: 20%; }
+  50% { height: 80%; }
+}
+
+/* قائمة البداية */
+#start-menu {
+  position: fixed;
+  bottom: 42px;
+  left: 10px;
+  width: 350px;
+  background: rgba(0, 0, 0, 0.95);
+  border: 2px solid #0f0;
+  border-radius: 5px;
+  padding: 15px;
+  display: none;
+  box-shadow: 0 0 30px rgba(0, 255, 0, 0.5);
+  z-index: 9999;
+  backdrop-filter: blur(10px);
+}
+
+#start-menu.active {
+  display: block;
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.menu-section {
+  margin-bottom: 15px;
+  border-bottom: 1px solid #0f0;
+  padding-bottom: 10px;
+}
+
+.menu-section h3 {
+  color: #0f0;
+  font-size: 14px;
+  margin-bottom: 8px;
+  text-shadow: 0 0 5px #0f0;
+}
+
+.menu-item {
+  padding: 8px 10px;
+  cursor: pointer;
+  border-bottom: 1px solid rgba(0, 255, 0, 0.2);
+  transition: all 0.3s;
+  border-radius: 3px;
+  margin: 2px 0;
+}
+
+.menu-item:hover {
+  background: rgba(0, 255, 0, 0.2);
+  transform: translateX(5px);
+  box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+}
+
+.menu-item:last-child {
+  border-bottom: none;
+}
+
+/* شريط التقدم */
+.progress-bar {
+  width: 100%;
+  height: 20px;
+  background: #000;
+  border: 1px solid #0f0;
+  margin: 10px 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: inset 0 0 5px rgba(0, 255, 0, 0.3);
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0f0, #0a0, #0f0);
+  background-size: 200% 100%;
+  width: 0%;
+  transition: width 0.5s;
+  position: relative;
+  animation: shimmer 2s infinite;
+  box-shadow: 0 0 10px #0f0;
+}
+
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* لوحة المعلومات */
+.info-panel {
+  background: rgba(0, 255, 0, 0.1);
+  border: 1px solid #0f0;
+  padding: 10px;
+  margin: 10px 0;
+  border-radius: 3px;
+  box-shadow: 0 0 10px rgba(0, 255, 0, 0.2);
+}
+
+.info-row {
+  display: flex;
+  justify-content: space-between;
+  margin: 5px 0;
+  padding: 3px 0;
+  border-bottom: 1px solid rgba(0, 255, 0, 0.2);
+}
+
+.info-row:last-child {
+  border-bottom: none;
+}
+
+/* الأزرار */
+.btn {
+  background: #000;
+  color: #0f0;
+  border: 2px solid #0f0;
+  padding: 8px 15px;
+  cursor: pointer;
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  border-radius: 3px;
+  transition: all 0.3s;
+  margin: 5px;
+  text-shadow: 0 0 5px #0f0;
+}
+
+.btn:hover {
+  background: #0f0;
+  color: #000;
+  box-shadow: 0 0 15px #0f0;
+  transform: translateY(-2px);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.status-indicator {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #0f0;
+  animation: pulse-dot 2s infinite;
+  margin-left: 5px;
+  box-shadow: 0 0 5px #0f0;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; box-shadow: 0 0 5px #0f0; }
+  50% { opacity: 0.5; box-shadow: 0 0 15px #0f0; }
+}
+
+/* Scrollbar - Hidden but functional */
+::-webkit-scrollbar {
+  width: 0px;
+  height: 0px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: transparent;
+}
+
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.grid-display {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.grid-item {
+  border: 1px solid #0f0;
+  padding: 10px;
+  text-align: center;
+  border-radius: 3px;
+  background: rgba(0, 255, 0, 0.05);
+  transition: all 0.3s;
+}
+
+.grid-item:hover {
+  background: rgba(0, 255, 0, 0.15);
+  box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+}
+
+.success {
+  color: #0ff;
+  text-shadow: 0 0 5px #0ff;
+}
+
+.warning {
+  color: #ff0;
+  text-shadow: 0 0 5px #ff0;
+}
+
+.error {
+  color: #f00;
+  text-shadow: 0 0 5px #f00;
+}
+
+/* تأثيرات إضافية */
+.glow {
+  text-shadow: 0 0 10px #0f0;
+}
+
+.scan-line {
+  position: absolute;
+  width: 100%;
+  height: 2px;
+  background: rgba(0, 255, 0, 0.5);
+  animation: scan 4s linear infinite;
+  box-shadow: 0 0 10px #0f0;
+  pointer-events: none;
+}
+
+@keyframes scan {
+  0% { top: 0; }
+  100% { top: 100%; }
+}
+
+/* Network Map */
+.network-node {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  border: 2px solid #0f0;
+  border-radius: 50%;
+  margin: 5px;
+  position: relative;
+  background: rgba(0, 255, 0, 0.1);
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.network-node:hover {
+  background: rgba(0, 255, 0, 0.3);
+  box-shadow: 0 0 15px #0f0;
+  transform: scale(1.1);
+}
+
+.network-node.active {
+  background: #0f0;
+  animation: pulse-node 1s infinite;
+}
+
+@keyframes pulse-node {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.2); }
+}
+
+/* Code Editor */
+.code-editor {
+  background: #000;
+  border: 1px solid #0f0;
+  padding: 10px;
+  font-family: 'Courier New', monospace;
+  min-height: 200px;
+  color: #0f0;
+  border-radius: 3px;
+  box-shadow: inset 0 0 10px rgba(0, 255, 0, 0.2);
+}
+
+.code-line {
+  display: flex;
+  margin: 2px 0;
+}
+
+.line-number {
+  color: #666;
+  margin-right: 10px;
+  min-width: 30px;
+  user-select: none;
+}
+
+.code-content {
+  flex: 1;
+}
+
+/* File System */
+.file-tree {
+  list-style: none;
+  padding-left: 0;
+}
+
+.file-tree li {
+  padding: 5px;
+  cursor: pointer;
+  transition: all 0.3s;
+  border-radius: 3px;
+}
+
+.file-tree li:hover {
+  background: rgba(0, 255, 0, 0.2);
+}
+
+.folder::before {
+  content: '📁 ';
+}
+
+.file::before {
+  content: '📄 ';
+}
+
+/* Hacking Animation */
+.hack-animation {
+  text-align: center;
+  padding: 20px;
+}
+
+.hack-text {
+  font-size: 24px;
+  color: #0f0;
+  animation: glitch 2s infinite;
+}
+
+@keyframes glitch {
+  0%, 100% { transform: translate(0); }
+  20% { transform: translate(-2px, 2px); }
+  40% { transform: translate(-2px, -2px); }
+  60% { transform: translate(2px, 2px); }
+  80% { transform: translate(2px, -2px); }
+}
+
+/* Map Viewer */
+.map-container {
+  width: 100%;
+  height: 300px;
+  background: #000;
+  border: 2px solid #0f0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.map-marker {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: #f00;
+  border-radius: 50%;
+  animation: blink-marker 1s infinite;
+  box-shadow: 0 0 10px #f00;
+}
+
+@keyframes blink-marker {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* Packet Sniffer */
+.packet {
+  background: rgba(0, 255, 0, 0.1);
+  border: 1px solid #0f0;
+  padding: 5px;
+  margin: 5px 0;
+  border-radius: 3px;
+  font-size: 12px;
+  animation: fadeIn 0.5s;
+}
+
+/* System Monitor */
+.cpu-graph, .ram-graph {
+  width: 100%;
+  height: 100px;
+  background: #000;
+  border: 1px solid #0f0;
+  position: relative;
+  margin: 10px 0;
+  border-radius: 3px;
+}
+
+.graph-line {
+  position: absolute;
+  bottom: 0;
+  width: 2px;
+  background: #0f0;
+  box-shadow: 0 0 5px #0f0;
+}
+
+/* Virus Scanner */
+.scan-item {
+  padding: 5px;
+  border-bottom: 1px solid rgba(0, 255, 0, 0.2);
+  display: flex;
+  justify-content: space-between;
+}
+
+.scan-item.infected {
+  color: #f00;
+  animation: blink-text 1s infinite;
+}
+
+@keyframes blink-text {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Encryption Panel */
+.encryption-box {
+  background: rgba(0, 255, 0, 0.05);
+  border: 1px solid #0f0;
+  padding: 10px;
+  margin: 10px 0;
+  border-radius: 3px;
+  min-height: 100px;
+  word-wrap: break-word;
+}
+
+/* SQL Injector */
+.sql-query {
+  background: #000;
+  border: 1px solid #0f0;
+  padding: 10px;
+  color: #0f0;
+  font-family: 'Courier New', monospace;
+  width: 100%;
+  resize: vertical;
+  border-radius: 3px;
+}
+
+/* Port Scanner */
+.port-list {
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid #0f0;
+  padding: 5px;
+  border-radius: 3px;
+}
+
+.port-item {
+  padding: 3px;
+  margin: 2px 0;
+  border-radius: 2px;
+}
+
+.port-item.open {
+  background: rgba(0, 255, 0, 0.2);
+  color: #0f0;
+}
+
+.port-item.closed {
+  color: #666;
+}
+
+/* Keylogger */
+.key-log {
+  background: #000;
+  border: 1px solid #0f0;
+  padding: 10px;
+  min-height: 100px;
+  max-height: 200px;
+  overflow-y: auto;
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+/* DOS Attack */
+.attack-wave {
+  width: 100%;
+  height: 3px;
+  background: #0f0;
+  margin: 2px 0;
+  animation: expand 0.5s ease-out;
+  box-shadow: 0 0 5px #0f0;
+}
+
+@keyframes expand {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+/* Firewall */
+.firewall-rule {
+  background: rgba(0, 255, 0, 0.1);
+  border: 1px solid #0f0;
+  padding: 5px;
+  margin: 5px 0;
+  border-radius: 3px;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Bitcoin Wallet */
+.wallet-address {
+  background: rgba(0, 255, 0, 0.1);
+  border: 1px solid #0f0;
+  padding: 10px;
+  margin: 10px 0;
+  border-radius: 3px;
+  word-wrap: break-word;
+  text-align: center;
+  font-size: 12px;
+}
+
+/* Exploit Kit */
+.exploit-item {
+  background: rgba(255, 0, 0, 0.1);
+  border: 1px solid #f00;
+  padding: 8px;
+  margin: 5px 0;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.exploit-item:hover {
+  background: rgba(255, 0, 0, 0.3);
+  box-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+}
+
+/* Alert Popup */
+.alert-popup {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0, 0, 0, 0.95);
+  border: 3px solid #f00;
+  padding: 30px;
+  border-radius: 10px;
+  z-index: 99999;
+  box-shadow: 0 0 50px rgba(255, 0, 0, 0.8);
+  animation: shake 0.5s;
+  display: none;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translate(-50%, -50%); }
+  25% { transform: translate(-52%, -50%); }
+  75% { transform: translate(-48%, -50%); }
+}
+
+.alert-popup.active {
+  display: block;
+}
+
+/* Notification */
+.notification {
+  position: fixed;
+  top: 50px;
+  right: 20px;
+  background: rgba(0, 0, 0, 0.95);
+  border: 2px solid #0f0;
+  padding: 15px 20px;
+  border-radius: 5px;
+  z-index: 99998;
+  animation: slideIn 0.5s ease-out;
+  box-shadow: 0 0 20px rgba(0, 255, 0, 0.5);
+}
+
+@keyframes slideIn {
+  from {
+    transform: translateX(400px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Responsive Design - شاشات كبيرة جداً */
+@media (min-width: 1921px) {
+  #desktop-icons {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 25px;
+  }
+  
+  .desktop-icon {
+    width: 130px;
+  }
+  
+  .icon-image {
+    font-size: 56px;
+  }
+}
+
+/* شاشات كبيرة - Desktop */
+@media (max-width: 1920px) and (min-width: 1367px) {
+  #desktop-icons {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  
+  .window {
+    max-width: 90vw;
+    max-height: 85vh;
+  }
+}
+
+/* شاشات متوسطة - Laptop & Tablet Landscape */
+@media (max-width: 1366px) and (min-width: 1025px) {
+  #desktop-icons {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    top: 15px;
+    right: 15px;
+  }
+  
+  .desktop-icon {
+    width: 100px;
+    padding: 10px;
+  }
+  
+  .icon-image {
+    font-size: 42px;
+  }
+  
+  .window {
+    min-width: 280px;
+    max-width: 85vw;
+    max-height: 80vh;
+  }
+  
+  .window-content {
+    font-size: 13px;
+  }
+}
+
+/* Tablet Portrait & Small Laptops */
+@media (max-width: 1024px) and (min-width: 769px) {
+  #desktop-icons {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    top: 15px;
+    right: 15px;
+    left: auto;
+    max-width: 320px;
+    max-height: calc(100vh - 100px);
+    overflow-y: auto;
+    overflow-x: visible;
+    padding-right: 5px;
+  }
+  
+  .desktop-icon {
+    width: 100%;
+    max-width: 100px;
+    padding: 8px;
+  }
+  
+  .icon-image {
+    font-size: 36px;
+  }
+  
+  .icon-label {
+    font-size: 10px;
+  }
+  
+  .window {
+    min-width: 260px;
+    max-width: 90vw;
+    max-height: 75vh;
+  }
+  
+  .window-header {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  
+  .window-control {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+  
+  #start-menu {
+    width: 320px;
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  
+  #taskbar {
+    height: 44px;
+  }
+  
+  #start-button {
+    padding: 6px 16px;
+    font-size: 13px;
+  }
+  
+  .taskbar-item {
+    font-size: 11px;
+    padding: 4px 8px;
+    max-width: 120px;
+  }
+}
+
+/* Mobile Landscape & Small Tablets */
+@media (max-width: 768px) and (min-width: 481px) {
+  #desktop-icons {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    top: 10px;
+    right: 10px;
+    left: auto;
+    max-width: 280px;
+    max-height: calc(100vh - 80px);
+    overflow-y: auto;
+    padding-right: 5px;
+  }
+  
+  .desktop-icon {
+    width: 100%;
+    max-width: 85px;
+    padding: 6px;
+  }
+  
+  .icon-image {
+    font-size: 32px;
+    margin-bottom: 4px;
+  }
+  
+  .icon-label {
+    font-size: 9px;
+  }
+  
+  .window {
+    min-width: 240px;
+    max-width: 95vw;
+    max-height: 70vh;
+    font-size: 12px;
+  }
+  
+  .window-header {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  
+  .window-control {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+  
+  .window-content {
+    padding: 8px;
+    font-size: 12px;
+  }
+  
+  #start-menu {
+    width: 280px;
+    max-height: 65vh;
+    overflow-y: auto;
+  }
+  
+  .menu-item {
+    padding: 6px 8px;
+    font-size: 11px;
+  }
+  
+  #taskbar {
+    height: 42px;
+    padding: 0 8px;
+  }
+  
+  #start-button {
+    padding: 5px 12px;
+    font-size: 12px;
+    margin-right: 8px;
+  }
+  
+  .taskbar-item {
+    font-size: 10px;
+    padding: 3px 6px;
+    max-width: 100px;
+    margin-left: 4px;
+  }
+  
+  #taskbar-clock {
+    font-size: 11px;
+  }
+  
+  .btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+  
+  .info-panel {
+    padding: 8px;
+  }
+  
+  .info-row {
+    font-size: 11px;
+  }
+}
+
+/* Mobile Portrait */
+@media (max-width: 480px) {
+  body {
+    font-size: 12px;
+  }
+  
+  #desktop-icons {
+    grid-template-columns: repeat(auto-fit, minmax(75px, 1fr));
+    gap: 8px;
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    max-width: calc(100vw - 16px);
+  }
+  
+  .desktop-icon {
+    width: 80px;
+    padding: 6px;
+  }
+  
+  .icon-image {
+    font-size: 28px;
+    margin-bottom: 3px;
+  }
+  
+  .icon-label {
+    font-size: 8px;
+    line-height: 1.2;
+  }
+  
+  .window {
+    min-width: 95vw !important;
+    max-width: 95vw !important;
+    width: 95vw !important;
+    max-height: 65vh;
+    font-size: 11px;
+    left: 2.5vw !important;
+    right: 2.5vw !important;
+  }
+  
+  .window-header {
+    padding: 5px 6px;
+    font-size: 10px;
+  }
+  
+  .window-title {
+    font-size: 11px;
+    gap: 3px;
+  }
+  
+  .window-control {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+    gap: 3px;
+  }
+  
+  .window-content {
+    padding: 6px;
+    font-size: 11px;
+  }
+  
+  #start-menu {
+    width: 95vw;
+    left: 2.5vw;
+    max-height: 60vh;
+    overflow-y: auto;
+  }
+  
+  .menu-section h3 {
+    font-size: 12px;
+  }
+  
+  .menu-item {
+    padding: 5px 6px;
+    font-size: 10px;
+  }
+  
+  #taskbar {
+    height: 40px;
+    padding: 0 6px;
+  }
+  
+  #start-button {
+    padding: 4px 10px;
+    font-size: 11px;
+    margin-right: 6px;
+  }
+  
+  .taskbar-item {
+    font-size: 9px;
+    padding: 3px 5px;
+    max-width: 80px;
+    margin-left: 3px;
+  }
+  
+  #taskbar-clock {
+    font-size: 10px;
+  }
+  
+  .btn {
+    padding: 5px 10px;
+    font-size: 11px;
+    margin: 3px;
+  }
+  
+  .info-panel {
+    padding: 6px;
+  }
+  
+  .info-row {
+    font-size: 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  
+  .terminal-line {
+    font-size: 10px;
+    margin: 3px 0;
+  }
+  
+  .terminal-input {
+    font-size: 10px;
+  }
+  
+  .grid-display {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  
+  .grid-item {
+    padding: 6px;
+    font-size: 10px;
+  }
+  
+  .progress-bar {
+    height: 16px;
+  }
+  
+  input, select, textarea {
+    font-size: 12px !important;
+  }
+  
+  .notification {
+    right: 10px;
+    padding: 10px 12px;
+    font-size: 11px;
+    max-width: 90vw;
+  }
+  
+  .alert-popup {
+    padding: 15px;
+    font-size: 12px;
+    max-width: 90vw;
+  }
+}
+
+/* Very Small Devices */
+@media (max-width: 360px) {
+  #desktop-icons {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  
+  .desktop-icon {
+    width: 70px;
+    padding: 4px;
+  }
+  
+  .icon-image {
+    font-size: 24px;
+  }
+  
+  .icon-label {
+    font-size: 7px;
+  }
+  
+  .window {
+    font-size: 10px;
+  }
+  
+  .window-header {
+    padding: 4px 5px;
+    font-size: 9px;
+  }
+  
+  .window-control {
+    width: 20px;
+    height: 20px;
+    font-size: 9px;
+  }
+  
+  #taskbar {
+    height: 36px;
+  }
+  
+  #start-button {
+    padding: 3px 8px;
+    font-size: 10px;
+  }
+}
+
+/* Tablet Landscape Mode - خاص للتابلت في الوضع الأفقي */
+@media (min-width: 769px) and (max-width: 1024px) and (orientation: landscape) {
+  #desktop-icons {
+    grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+    gap: 10px;
+    max-width: 380px;
+    right: 10px;
+    top: 10px;
+  }
+  
+  .desktop-icon {
+    width: 85px;
+    padding: 6px;
+  }
+  
+  .icon-image {
+    font-size: 34px;
+  }
+  
+  .icon-label {
+    font-size: 9px;
+  }
+}
+
+/* Landscape Orientation Fixes */
+@media (max-height: 500px) and (orientation: landscape) {
+  #desktop-icons {
+    top: 5px;
+    right: 5px;
+    gap: 5px;
+    grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+    max-width: 300px;
+  }
+  
+  .desktop-icon {
+    padding: 4px;
+    width: 70px;
+  }
+  
+  .icon-image {
+    font-size: 28px;
+  }
+  
+  .window {
+    max-height: 80vh;
+  }
+  
+  #start-menu {
+    max-height: 75vh;
+  }
+  
+  #taskbar {
+    height: 36px;
+  }
+}
+
+/* Loading Screen */
+.loading-screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+}
+
+.loading-text {
+  font-size: 24px;
+  color: #0f0;
+  margin-bottom: 20px;
+  animation: pulse 1s infinite;
+  text-shadow: 0 0 10px #0f0;
+}
+
+.loading-bar {
+  width: 300px;
+  height: 20px;
+  border: 2px solid #0f0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.loading-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #0f0, #0a0);
+  width: 0;
+  animation: load 3s ease-in-out forwards;
+}
+
+@keyframes load {
+  to { width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<!-- شاشة التحميل -->
+<div class="loading-screen" id="loading-screen">
+  <div class="loading-text">⚡ Initializing Hacker System...</div>
+  <div class="loading-bar">
+    <div class="loading-fill"></div>
+  </div>
+  <div style="margin-top: 20px; color: #0f0; font-size: 12px; text-align: center;">
+    <div>Loading Exploits Database...</div>
+    <div>Connecting to Dark Web...</div>
+    <div>Initializing Encryption Protocols...</div>
+  </div>
+</div>
+
+<!-- Matrix Canvas -->
+<canvas id="matrix-canvas"></canvas>
+
+<div id="desktop">
+  <!-- أيقونات سطح المكتب -->
+  <div id="desktop-icons">
+    <div class="desktop-icon" onclick="openWindow('program-console')">
+      <div class="icon-image"><i class="fas fa-terminal"></i></div>
+      <div class="icon-label">Root Terminal</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('network-scanner')">
+      <div class="icon-image"><i class="fas fa-network-wired"></i></div>
+      <div class="icon-label">Network Scanner</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('bitcoin-miner')">
+      <div class="icon-image"><i class="fab fa-bitcoin"></i></div>
+      <div class="icon-label">Crypto Miner</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('password-cracker')">
+      <div class="icon-image"><i class="fas fa-unlock-alt"></i></div>
+      <div class="icon-label">Password Cracker</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('nuclear-plant')">
+      <div class="icon-image"><i class="fas fa-radiation"></i></div>
+      <div class="icon-label">Nuclear Control</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('remote-connection')">
+      <div class="icon-image"><i class="fas fa-server"></i></div>
+      <div class="icon-label">Remote Access</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('compiler')">
+      <div class="icon-image"><i class="fas fa-code"></i></div>
+      <div class="icon-label">Code Compiler</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('packet-sniffer')">
+      <div class="icon-image"><i class="fas fa-satellite-dish"></i></div>
+      <div class="icon-label">Packet Analyzer</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('sql-injector')">
+      <div class="icon-image"><i class="fas fa-database"></i></div>
+      <div class="icon-label">SQL Injector</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('ddos-panel')">
+      <div class="icon-image"><i class="fas fa-bolt"></i></div>
+      <div class="icon-label">Attack Panel</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('keylogger')">
+      <div class="icon-image"><i class="fas fa-keyboard"></i></div>
+      <div class="icon-label">Keylogger</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('system-monitor')">
+      <div class="icon-image"><i class="fas fa-chart-line"></i></div>
+      <div class="icon-label">System Monitor</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('file-explorer')">
+      <div class="icon-image"><i class="fas fa-folder-open"></i></div>
+      <div class="icon-label">File Manager</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('exploit-kit')">
+      <div class="icon-image"><i class="fas fa-bug"></i></div>
+      <div class="icon-label">Zero-Day Kit</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('encryption-tool')">
+      <div class="icon-image"><i class="fas fa-shield-alt"></i></div>
+      <div class="icon-label">Encryption</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('wifi-hacker')">
+      <div class="icon-image"><i class="fas fa-wifi"></i></div>
+      <div class="icon-label">WiFi Hacker</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('ransomware-builder')">
+      <div class="icon-image"><i class="fas fa-skull-crossbones"></i></div>
+      <div class="icon-label">Ransomware Kit</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('darkweb-browser')">
+      <div class="icon-image"><i class="fas fa-user-secret"></i></div>
+      <div class="icon-label">Dark Web</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('email-spoofer')">
+      <div class="icon-image"><i class="fas fa-envelope"></i></div>
+      <div class="icon-label">Email Spoofer</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('vpn-tunnel')">
+      <div class="icon-image"><i class="fas fa-shield-virus"></i></div>
+      <div class="icon-label">VPN Tunnel</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('webcam-hijacker')">
+      <div class="icon-image"><i class="fas fa-video"></i></div>
+      <div class="icon-label">Webcam Access</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('phone-tracker')">
+      <div class="icon-image"><i class="fas fa-mobile-alt"></i></div>
+      <div class="icon-label">Phone Tracker</div>
+    </div>
+    <div class="desktop-icon" onclick="openWindow('voice-changer')">
+      <div class="icon-image"><i class="fas fa-microphone"></i></div>
+      <div class="icon-label">Voice Changer</div>
+    </div>
+  </div>
+
+  <!-- النوافذ -->
+  
+  <!-- نافذة Terminal -->
+  <div id="program-console" class="window active" style="top: 50px; left: 20px; width: 600px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-terminal" style="margin-left: 8px;"></i>
+        <span>Root Terminal</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('program-console')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('program-console')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content" id="console-content">
+      <div class="scan-line"></div>
+      <div class="terminal-line glow">System initialized... [OK]</div>
+      <div class="terminal-line">Kernel: Linux 5.15.0-kali</div>
+      <div class="terminal-line">Ready for commands</div>
+      <div class="input-line">
+        <span class="prompt">root@darknet:~#</span>
+        <input type="text" class="terminal-input" id="terminal-input" autofocus onkeypress="handleCommand(event)">
+        <span class="cursor"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة Network Scanner -->
+  <div id="network-scanner" class="window" style="top: 60px; left: 650px; width: 550px; height: 450px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-network-wired" style="margin-left: 8px;"></i>
+        <span>Network Scanner v2.0</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('network-scanner')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('network-scanner')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Local IP:</span>
+          <span class="glow" id="local-ip">192.168.1.100</span>
+        </div>
+        <div class="info-row">
+          <span>Devices Found:</span>
+          <span class="glow" id="devices-found">0</span>
+        </div>
+        <div class="info-row">
+          <span>Scan Status:</span>
+          <span class="glow">Idle <span class="status-indicator"></span></span>
+        </div>
+      </div>
+      <div id="network-map" style="text-align: center; padding: 20px; border: 1px solid #0f0; margin: 10px 0; border-radius: 3px; background: rgba(0,255,0,0.05);"></div>
+      <div class="port-list" id="port-scan-results">
+        <div style="text-align: center; color: #666;">Run scan to see results...</div>
+      </div>
+      <button class="btn" onclick="scanNetwork()"><i class="fas fa-search"></i> Start Network Scan</button>
+      <button class="btn" onclick="portScan()"><i class="fas fa-network-wired"></i> Port Scan</button>
+    </div>
+  </div>
+
+  <!-- نافذة Bitcoin Miner -->
+  <div id="bitcoin-miner" class="window" style="top: 80px; left: 50px; width: 500px; height: 450px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fab fa-bitcoin" style="margin-left: 8px;"></i>
+        <span>Crypto Mining Console</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('bitcoin-miner')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('bitcoin-miner')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Mining Status:</span>
+          <span class="glow">Active <span class="status-indicator"></span></span>
+        </div>
+        <div class="info-row">
+          <span>Hash Rate:</span>
+          <span id="hash-rate" class="glow">0 MH/s</span>
+        </div>
+        <div class="info-row">
+          <span>Blocks Mined:</span>
+          <span id="blocks-mined" class="glow">0</span>
+        </div>
+        <div class="info-row">
+          <span>BTC Earned:</span>
+          <span id="btc-earned" class="glow">0.00000000</span>
+        </div>
+        <div class="info-row">
+          <span>Pool:</span>
+          <span class="glow">darkpool.onion:3333</span>
+        </div>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="mining-progress"></div>
+      </div>
+      <div class="wallet-address">
+        <div style="margin-bottom: 5px;">Your Wallet:</div>
+        <div style="font-size: 10px;">1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa</div>
+      </div>
+      <div id="mining-log" style="height: 100px; overflow-y: auto; border: 1px solid #0f0; padding: 5px; margin: 10px 0; border-radius: 3px; background: rgba(0,255,0,0.05);">
+        <div>Initializing mining process...</div>
+        <div>Connecting to mining pool...</div>
+        <div class="glow">Mining started successfully!</div>
+      </div>
+      <button class="btn" onclick="toggleMining()"><i class="fas fa-play"></i> Start Mining</button>
+      <button class="btn" onclick="showWallet()"><i class="fas fa-wallet"></i> View Wallet</button>
+    </div>
+  </div>
+
+  <!-- نافذة Password Cracker -->
+  <div id="password-cracker" class="window" style="top: 100px; left: 700px; width: 450px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-unlock-alt" style="margin-left: 8px;"></i>
+        <span>Advanced Password Cracker</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('password-cracker')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('password-cracker')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Target Hash:</span>
+          <span id="crack-target" class="glow" style="font-size: 10px;">5f4dcc3b5aa765d61d8327deb882cf99</span>
+        </div>
+        <div class="info-row">
+          <span>Algorithm:</span>
+          <span class="glow">MD5</span>
+        </div>
+        <div class="info-row">
+          <span>Progress:</span>
+          <span id="crack-progress" class="glow">0%</span>
+        </div>
+        <div class="info-row">
+          <span>Attempts:</span>
+          <span id="crack-attempts" class="glow">0</span>
+        </div>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="crack-progress-bar"></div>
+      </div>
+      <div style="margin: 15px 0; text-align: center; font-size: 28px; font-family: monospace; background: rgba(0,255,0,0.1); padding: 15px; border: 1px solid #0f0; border-radius: 3px;">
+        <span id="password-display" class="glow">********</span>
+      </div>
+      <div id="crack-status" style="text-align: center; margin: 10px 0;">
+        Status: <span class="glow">Idle</span>
+      </div>
+      <button class="btn" onclick="startCracking()"><i class="fas fa-hammer"></i> Start Brute Force</button>
+      <button class="btn" onclick="dictionaryAttack()"><i class="fas fa-book"></i> Dictionary Attack</button>
+    </div>
+  </div>
+
+  <!-- نافذة Nuclear Plant -->
+  <div id="nuclear-plant" class="window" style="top: 500px; left: 20px; width: 550px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-radiation" style="margin-left: 8px;"></i>
+        <span>Nuclear Plant Control System</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('nuclear-plant')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('nuclear-plant')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="grid-display">
+        <div class="grid-item">
+          <div>Reactor Core 1</div>
+          <div id="reactor-1" class="success glow">98°C</div>
+        </div>
+        <div class="grid-item">
+          <div>Reactor Core 2</div>
+          <div id="reactor-2" class="success glow">95°C</div>
+        </div>
+        <div class="grid-item">
+          <div>Coolant Level</div>
+          <div id="coolant" class="success glow">87%</div>
+        </div>
+        <div class="grid-item">
+          <div>Pressure</div>
+          <div id="pressure" class="warning glow">152 PSI</div>
+        </div>
+        <div class="grid-item">
+          <div>Radiation Level</div>
+          <div id="radiation" class="success glow">0.5 Sv/h</div>
+        </div>
+        <div class="grid-item">
+          <div>Power Output</div>
+          <div id="power-output" class="glow">2.4 GW</div>
+        </div>
+      </div>
+      <div class="monitor-display">
+        <div class="wave-container" id="wave-container">
+          <div class="wave-bar" style="animation-delay: 0s;"></div>
+          <div class="wave-bar" style="animation-delay: 0.1s;"></div>
+          <div class="wave-bar" style="animation-delay: 0.2s;"></div>
+          <div class="wave-bar" style="animation-delay: 0.3s;"></div>
+          <div class="wave-bar" style="animation-delay: 0.4s;"></div>
+          <div class="wave-bar" style="animation-delay: 0.5s;"></div>
+          <div class="wave-bar" style="animation-delay: 0.6s;"></div>
+          <div class="wave-bar" style="animation-delay: 0.7s;"></div>
+          <div class="wave-bar" style="animation-delay: 0.8s;"></div>
+          <div class="wave-bar" style="animation-delay: 0.9s;"></div>
+        </div>
+      </div>
+      <button class="btn" onclick="emergencyShutdown()"><i class="fas fa-power-off"></i> Emergency Shutdown</button>
+      <button class="btn" onclick="increasePower()"><i class="fas fa-arrow-up"></i> Increase Power</button>
+    </div>
+  </div>
+
+  <!-- نافذة Remote Connection -->
+  <div id="remote-connection" class="window" style="top: 420px; left: 600px; width: 500px; height: 350px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-server" style="margin-left: 8px;"></i>
+        <span>Secure SSH Connection</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('remote-connection')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('remote-connection')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content" id="remote-content">
+      <div class="scan-line"></div>
+      <div class="terminal-line glow">Establishing secure connection...</div>
+      <div class="terminal-line">Using encryption: AES-256-CBC</div>
+      <div class="terminal-line success glow">Connection established [OK]</div>
+      <div class="terminal-line">Remote IP: 45.67.89.123</div>
+      <div class="terminal-line">Port: 22</div>
+      <div class="terminal-line">User: root</div>
+      <div class="terminal-line glow">Access Level: FULL ROOT</div>
+    </div>
+  </div>
+
+  <!-- نافذة Compiler -->
+  <div id="compiler" class="window" style="top: 120px; left: 1230px; width: 450px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-code" style="margin-left: 8px;"></i>
+        <span>Code Compiler & Executor</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('compiler')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('compiler')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="code-editor" contenteditable="true" id="code-editor">
+<span class="line-number">1</span><span class="code-content">#!/usr/bin/python3</span>
+<span class="line-number">2</span><span class="code-content">import sys</span>
+<span class="line-number">3</span><span class="code-content">print("Hello Hacker World!")</span>
+      </div>
+      <div class="terminal-line" style="margin-top: 10px;">Compilation status:</div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="compile-progress"></div>
+      </div>
+      <div id="compile-log" style="margin-top: 10px; height: 100px; overflow-y: auto; border: 1px solid #0f0; padding: 5px; border-radius: 3px; background: rgba(0,255,0,0.05);">
+        <div class="glow">Ready to compile...</div>
+      </div>
+      <button class="btn" onclick="compileCode()"><i class="fas fa-play"></i> Compile & Run</button>
+    </div>
+  </div>
+
+  <!-- نافذة Packet Sniffer -->
+  <div id="packet-sniffer" class="window" style="top: 550px; left: 600px; width: 500px; height: 350px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-satellite-dish" style="margin-left: 8px;"></i>
+        <span>Network Packet Sniffer</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('packet-sniffer')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('packet-sniffer')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Interface:</span>
+          <span class="glow">eth0</span>
+        </div>
+        <div class="info-row">
+          <span>Packets Captured:</span>
+          <span id="packets-captured" class="glow">0</span>
+        </div>
+        <div class="info-row">
+          <span>Status:</span>
+          <span class="glow">Listening <span class="status-indicator"></span></span>
+        </div>
+      </div>
+      <div id="packet-list" style="height: 150px; overflow-y: auto; border: 1px solid #0f0; padding: 5px; margin: 10px 0; border-radius: 3px; background: rgba(0,255,0,0.05);"></div>
+      <button class="btn" onclick="startSniffing()"><i class="fas fa-play"></i> Start Capture</button>
+      <button class="btn" onclick="stopSniffing()"><i class="fas fa-stop"></i> Stop</button>
+    </div>
+  </div>
+
+  <!-- نافذة SQL Injector -->
+  <div id="sql-injector" class="window" style="top: 150px; left: 100px; width: 500px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-database" style="margin-left: 8px;"></i>
+        <span>SQL Injection Tool</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('sql-injector')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('sql-injector')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Target URL:</span>
+          <input type="text" value="http://target.com/login.php" style="flex:1; background:#000; border:1px solid #0f0; color:#0f0; padding:3px; border-radius:3px;">
+        </div>
+      </div>
+      <textarea class="sql-query" rows="5" placeholder="Enter SQL injection payload...">
+' OR '1'='1' --
+UNION SELECT * FROM users --
+'; DROP TABLE users; --
+      </textarea>
+      <div id="sql-results" style="margin-top: 10px; height: 120px; overflow-y: auto; border: 1px solid #0f0; padding: 5px; border-radius: 3px; background: rgba(0,255,0,0.05);">
+        <div class="glow">Ready to inject...</div>
+      </div>
+      <button class="btn" onclick="executeSQLInjection()"><i class="fas fa-syringe"></i> Execute Injection</button>
+      <button class="btn" onclick="scanVulnerabilities()"><i class="fas fa-search"></i> Scan Vulnerabilities</button>
+    </div>
+  </div>
+
+  <!-- نافذة DDoS Panel -->
+  <div id="ddos-panel" class="window" style="top: 200px; left: 650px; width: 500px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-bolt" style="margin-left: 8px;"></i>
+        <span>DDoS Attack Panel</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('ddos-panel')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('ddos-panel')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Target IP:</span>
+          <input type="text" id="ddos-target" value="192.168.1.1" style="flex:1; background:#000; border:1px solid #0f0; color:#0f0; padding:3px; border-radius:3px;">
+        </div>
+        <div class="info-row">
+          <span>Attack Type:</span>
+          <select style="flex:1; background:#000; border:1px solid #0f0; color:#0f0; padding:3px; border-radius:3px;">
+            <option>SYN Flood</option>
+            <option>UDP Flood</option>
+            <option>HTTP Flood</option>
+            <option>Slowloris</option>
+          </select>
+        </div>
+        <div class="info-row">
+          <span>Packets/s:</span>
+          <span id="ddos-rate" class="glow">0</span>
+        </div>
+        <div class="info-row">
+          <span>Status:</span>
+          <span id="ddos-status" class="glow">Ready</span>
+        </div>
+      </div>
+      <div id="ddos-waves" style="height: 150px; overflow-y: auto; border: 1px solid #0f0; padding: 5px; margin: 10px 0; border-radius: 3px; background: rgba(0,255,0,0.05);"></div>
+      <button class="btn" onclick="startDDoS()"><i class="fas fa-rocket"></i> Launch Attack</button>
+      <button class="btn" onclick="stopDDoS()"><i class="fas fa-stop"></i> Stop Attack</button>
+    </div>
+  </div>
+
+  <!-- نافذة Keylogger -->
+  <div id="keylogger" class="window" style="top: 250px; left: 1200px; width: 450px; height: 350px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-keyboard" style="margin-left: 8px;"></i>
+        <span>Advanced Keylogger</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('keylogger')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('keylogger')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Status:</span>
+          <span class="glow">Recording <span class="status-indicator"></span></span>
+        </div>
+        <div class="info-row">
+          <span>Keys Logged:</span>
+          <span id="keys-logged" class="glow">0</span>
+        </div>
+      </div>
+      <div class="key-log" id="key-log">
+        <div class="glow">Keylogger initialized...</div>
+        <div>Monitoring all keystrokes...</div>
+      </div>
+      <button class="btn" onclick="clearKeyLog()"><i class="fas fa-trash"></i> Clear Log</button>
+      <button class="btn" onclick="exportKeyLog()"><i class="fas fa-save"></i> Export Data</button>
+    </div>
+  </div>
+
+  <!-- نافذة System Monitor -->
+  <div id="system-monitor" class="window" style="top: 300px; left: 50px; width: 500px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-chart-line" style="margin-left: 8px;"></i>
+        <span>System Resource Monitor</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('system-monitor')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('system-monitor')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>CPU Usage:</span>
+          <span id="cpu-usage" class="glow">0%</span>
+        </div>
+        <div class="info-row">
+          <span>RAM Usage:</span>
+          <span id="ram-usage" class="glow">0%</span>
+        </div>
+        <div class="info-row">
+          <span>Network I/O:</span>
+          <span id="network-io" class="glow">0 KB/s</span>
+        </div>
+      </div>
+      <div>CPU Graph:</div>
+      <div class="cpu-graph" id="cpu-graph"></div>
+      <div>RAM Graph:</div>
+      <div class="ram-graph" id="ram-graph"></div>
+    </div>
+  </div>
+
+  <!-- نافذة File Explorer -->
+  <div id="file-explorer" class="window" style="top: 350px; left: 600px; width: 450px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-folder-open" style="margin-left: 8px;"></i>
+        <span>Remote File Explorer</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('file-explorer')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('file-explorer')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div style="margin-bottom: 10px; color: #0f0; font-weight: bold;">Path: /root/target_system/</div>
+      <ul class="file-tree">
+        <li class="folder" onclick="toggleFolder(this)">system32
+          <ul style="display:none; padding-left: 20px;">
+            <li class="file">config.sys</li>
+            <li class="file">drivers.dll</li>
+            <li class="file">kernel32.dll</li>
+          </ul>
+        </li>
+        <li class="folder" onclick="toggleFolder(this)">users
+          <ul style="display:none; padding-left: 20px;">
+            <li class="folder" onclick="toggleFolder(this)">admin
+              <ul style="display:none; padding-left: 20px;">
+                <li class="file">passwords.txt</li>
+                <li class="file">private_key.pem</li>
+              </ul>
+            </li>
+          </ul>
+        </li>
+        <li class="folder" onclick="toggleFolder(this)">database
+          <ul style="display:none; padding-left: 20px;">
+            <li class="file">users.db</li>
+            <li class="file">transactions.db</li>
+          </ul>
+        </li>
+        <li class="file">boot.ini</li>
+        <li class="file">shadow</li>
+      </ul>
+      <button class="btn" onclick="downloadFile()"><i class="fas fa-download"></i> Download</button>
+      <button class="btn" onclick="uploadMalware()"><i class="fas fa-upload"></i> Upload Malware</button>
+    </div>
+  </div>
+
+  <!-- نافذة Exploit Kit -->
+  <div id="exploit-kit" class="window" style="top: 400px; left: 1100px; width: 500px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-bug" style="margin-left: 8px;"></i>
+        <span>Zero-Day Exploit Kit</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('exploit-kit')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('exploit-kit')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div style="margin-bottom: 10px; color: #f00; font-weight: bold; text-shadow: 0 0 10px #f00;"><i class="fas fa-exclamation-triangle"></i> WARNING: High-Risk Exploits</div>
+      <div class="exploit-item" onclick="selectExploit('CVE-2024-0001')">
+        <div style="font-weight: bold;">EternalBlue v2.0</div>
+        <div style="font-size: 12px;">Remote Code Execution - Windows SMB</div>
+      </div>
+      <div class="exploit-item" onclick="selectExploit('CVE-2024-0002')">
+        <div style="font-weight: bold;">Log4Shell Exploit</div>
+        <div style="font-size: 12px;">RCE via JNDI Injection</div>
+      </div>
+      <div class="exploit-item" onclick="selectExploit('CVE-2024-0003')">
+        <div style="font-weight: bold;">Shellshock</div>
+        <div style="font-size: 12px;">Bash Environment Variable Injection</div>
+      </div>
+      <div class="exploit-item" onclick="selectExploit('CVE-2024-0004')">
+        <div style="font-weight: bold;">Heartbleed SSL</div>
+        <div style="font-size: 12px;">Memory Disclosure Vulnerability</div>
+      </div>
+      <div id="exploit-status" style="margin-top: 10px; padding: 10px; border: 1px solid #0f0; border-radius: 3px; background: rgba(0,255,0,0.05);">
+        Select an exploit to continue...
+      </div>
+      <button class="btn" onclick="deployExploit()"><i class="fas fa-rocket"></i> Deploy Exploit</button>
+    </div>
+  </div>
+
+  <!-- نافذة Encryption Tool -->
+  <div id="encryption-tool" class="window" style="top: 450px; left: 100px; width: 500px; height: 400px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-shield-alt" style="margin-left: 8px;"></i>
+        <span>Military-Grade Encryption</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('encryption-tool')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('encryption-tool')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Algorithm:</span>
+          <select id="encryption-algo" style="flex:1; background:#000; border:1px solid #0f0; color:#0f0; padding:3px; border-radius:3px;">
+            <option>AES-256</option>
+            <option>RSA-4096</option>
+            <option>ChaCha20</option>
+            <option>Blowfish</option>
+          </select>
+        </div>
+      </div>
+      <textarea placeholder="Enter text to encrypt..." id="plain-text" style="width: 100%; height: 80px; background: #000; border: 1px solid #0f0; color: #0f0; padding: 5px; font-family: 'Courier New'; resize: vertical; border-radius: 3px;"></textarea>
+      <div style="margin: 10px 0;">Encrypted Output:</div>
+      <div class="encryption-box" id="encrypted-output">
+        Your encrypted data will appear here...
+      </div>
+      <button class="btn" onclick="encryptText()"><i class="fas fa-lock"></i> Encrypt</button>
+      <button class="btn" onclick="decryptText()"><i class="fas fa-unlock"></i> Decrypt</button>
+    </div>
+  </div>
+
+  <!-- نافذة WiFi Hacker -->
+  <div id="wifi-hacker" class="window" style="top: 100px; left: 800px; width: 550px; height: 500px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-wifi" style="margin-left: 8px;"></i>
+        <span>WiFi Hacker Pro</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('wifi-hacker')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('wifi-hacker')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Networks Found:</span>
+          <span id="wifi-count" class="glow">0</span>
+        </div>
+        <div class="info-row">
+          <span>Cracking Status:</span>
+          <span id="wifi-status" class="glow">Idle</span>
+        </div>
+      </div>
+      <div id="wifi-list" style="max-height: 250px; overflow-y: auto; border: 1px solid #0f0; padding: 10px; margin: 10px 0; border-radius: 3px; background: rgba(0,255,0,0.05);">
+        <div class="glow">Scanning for WiFi networks...</div>
+      </div>
+      <button class="btn" onclick="scanWiFi()"><i class="fas fa-search"></i> Scan Networks</button>
+      <button class="btn" onclick="hackWiFi()"><i class="fas fa-unlock"></i> Crack Selected</button>
+    </div>
+  </div>
+
+  <!-- نافذة Ransomware Builder -->
+  <div id="ransomware-builder" class="window" style="top: 150px; left: 100px; width: 550px; height: 500px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-skull-crossbones" style="margin-left: 8px;"></i>
+        <span>Ransomware Builder v3.0</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('ransomware-builder')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('ransomware-builder')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div style="color: #f00; text-shadow: 0 0 10px #f00; font-weight: bold; margin: 10px 0; text-align: center;">
+        ⚠️ DANGER: Malicious Software Generator ⚠️
+      </div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Encryption:</span>
+          <select id="ransom-encryption" style="flex:1; background:#000; border:1px solid #f00; color:#f00; padding:5px; border-radius:3px;">
+            <option>AES-256</option>
+            <option>RSA-4096</option>
+            <option>Triple-DES</option>
+          </select>
+        </div>
+        <div class="info-row">
+          <span>Ransom Amount:</span>
+          <input type="text" value="5 BTC" style="flex:1; background:#000; border:1px solid #f00; color:#f00; padding:5px; border-radius:3px;">
+        </div>
+        <div class="info-row">
+          <span>Payment Address:</span>
+          <input type="text" value="1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa" style="flex:1; background:#000; border:1px solid #f00; color:#f00; padding:5px; border-radius:3px; font-size: 10px;">
+        </div>
+      </div>
+      <div style="margin: 10px 0;">
+        <div style="margin-bottom: 5px;">Target File Types:</div>
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;">
+          <label style="color: #0f0;"><input type="checkbox" checked> .doc</label>
+          <label style="color: #0f0;"><input type="checkbox" checked> .pdf</label>
+          <label style="color: #0f0;"><input type="checkbox" checked> .jpg</label>
+          <label style="color: #0f0;"><input type="checkbox" checked> .sql</label>
+          <label style="color: #0f0;"><input type="checkbox" checked> .zip</label>
+          <label style="color: #0f0;"><input type="checkbox" checked> .xls</label>
+          <label style="color: #0f0;"><input type="checkbox" checked> .ppt</label>
+          <label style="color: #0f0;"><input type="checkbox" checked> .rar</label>
+        </div>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" id="ransom-progress"></div>
+      </div>
+      <div id="ransom-log" style="height: 80px; overflow-y: auto; border: 1px solid #f00; padding: 5px; margin: 10px 0; border-radius: 3px; background: rgba(255,0,0,0.05); color: #f00;">
+        <div>Ransomware builder ready...</div>
+      </div>
+      <button class="btn" onclick="buildRansomware()" style="border-color: #f00; color: #f00;"><i class="fas fa-hammer"></i> Build Ransomware</button>
+      <button class="btn" onclick="deployRansomware()" style="border-color: #f00; color: #f00;"><i class="fas fa-rocket"></i> Deploy</button>
+    </div>
+  </div>
+
+  <!-- نافذة Dark Web Browser -->
+  <div id="darkweb-browser" class="window" style="top: 200px; left: 700px; width: 600px; height: 500px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-user-secret" style="margin-left: 8px;"></i>
+        <span>Tor Dark Web Browser</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('darkweb-browser')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('darkweb-browser')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div style="display: flex; gap: 5px; margin-bottom: 10px;">
+        <input type="text" id="darkweb-url" value="http://darknet3x7h.onion" style="flex: 1; background: #000; border: 1px solid #0f0; color: #0f0; padding: 8px; font-family: monospace; border-radius: 3px;">
+        <button class="btn" onclick="browseDarkWeb()" style="padding: 8px 15px;"><i class="fas fa-arrow-right"></i> Go</button>
+      </div>
+      <div class="info-panel" style="margin-bottom: 10px;">
+        <div class="info-row">
+          <span>Connection:</span>
+          <span class="glow">Tor Network <span class="status-indicator"></span></span>
+        </div>
+        <div class="info-row">
+          <span>Anonymity:</span>
+          <span class="success glow">100%</span>
+        </div>
+      </div>
+      <div id="darkweb-content" style="height: 280px; border: 1px solid #0f0; padding: 15px; overflow-y: auto; background: rgba(0,255,0,0.03); border-radius: 3px; font-size: 12px;">
+        <div class="glow" style="text-align: center; margin: 20px 0; font-size: 18px;">🧅 DARK WEB MARKETPLACE 🧅</div>
+        <div style="border: 1px solid #0f0; padding: 10px; margin: 10px 0; background: rgba(0,255,0,0.05);">
+          <div style="font-weight: bold;">💊 Pharmaceuticals</div>
+          <div style="font-size: 11px;">Various medications - 0.05 BTC</div>
+        </div>
+        <div style="border: 1px solid #0f0; padding: 10px; margin: 10px 0; background: rgba(0,255,0,0.05);">
+          <div style="font-weight: bold;">💳 Stolen Credit Cards</div>
+          <div style="font-size: 11px;">Premium cards with CVV - 0.1 BTC</div>
+        </div>
+        <div style="border: 1px solid #0f0; padding: 10px; margin: 10px 0; background: rgba(0,255,0,0.05);">
+          <div style="font-weight: bold;">🔐 Zero-Day Exploits</div>
+          <div style="font-size: 11px;">Latest vulnerabilities - 5 BTC</div>
+        </div>
+        <div style="border: 1px solid #0f0; padding: 10px; margin: 10px 0; background: rgba(0,255,0,0.05);">
+          <div style="font-weight: bold;">🎭 Fake IDs & Passports</div>
+          <div style="font-size: 11px;">High quality documents - 1.5 BTC</div>
+        </div>
+      </div>
+      <button class="btn" onclick="refreshDarkWeb()"><i class="fas fa-sync"></i> Refresh</button>
+    </div>
+  </div>
+
+  <!-- نافذة Email Spoofer -->
+  <div id="email-spoofer" class="window" style="top: 250px; left: 150px; width: 550px; height: 500px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-envelope" style="margin-left: 8px;"></i>
+        <span>Email Spoofing Tool</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('email-spoofer')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('email-spoofer')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div style="margin: 10px 0;">
+        <div style="margin-bottom: 5px;">From (Spoofed):</div>
+        <input type="text" id="spoof-from" value="admin@company.com" style="width: 100%; background: #000; border: 1px solid #0f0; color: #0f0; padding: 8px; font-family: monospace; border-radius: 3px;">
+      </div>
+      <div style="margin: 10px 0;">
+        <div style="margin-bottom: 5px;">To:</div>
+        <input type="text" id="spoof-to" value="target@victim.com" style="width: 100%; background: #000; border: 1px solid #0f0; color: #0f0; padding: 8px; font-family: monospace; border-radius: 3px;">
+      </div>
+      <div style="margin: 10px 0;">
+        <div style="margin-bottom: 5px;">Subject:</div>
+        <input type="text" id="spoof-subject" value="Urgent: Password Reset Required" style="width: 100%; background: #000; border: 1px solid #0f0; color: #0f0; padding: 8px; font-family: monospace; border-radius: 3px;">
+      </div>
+      <div style="margin: 10px 0;">
+        <div style="margin-bottom: 5px;">Message Body:</div>
+        <textarea id="spoof-body" style="width: 100%; height: 150px; background: #000; border: 1px solid #0f0; color: #0f0; padding: 8px; font-family: monospace; resize: vertical; border-radius: 3px;">Dear User,
+
+Your account requires immediate verification.
+Click here: http://phishing-site.com/verify
+
+IT Security Team</textarea>
+      </div>
+      <div class="progress-bar" style="margin: 10px 0;">
+        <div class="progress-fill" id="spoof-progress"></div>
+      </div>
+      <button class="btn" onclick="sendSpoofedEmail()"><i class="fas fa-paper-plane"></i> Send Spoofed Email</button>
+      <button class="btn" onclick="generatePhishingPage()"><i class="fas fa-fish"></i> Generate Phishing Page</button>
+    </div>
+  </div>
+
+  <!-- نافذة VPN Tunnel -->
+  <div id="vpn-tunnel" class="window" style="top: 300px; left: 750px; width: 500px; height: 450px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-shield-virus" style="margin-left: 8px;"></i>
+        <span>Secure VPN Tunnel</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('vpn-tunnel')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('vpn-tunnel')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Status:</span>
+          <span id="vpn-status" class="warning">Disconnected</span>
+        </div>
+        <div class="info-row">
+          <span>Current IP:</span>
+          <span id="current-ip" class="glow">192.168.1.100</span>
+        </div>
+        <div class="info-row">
+          <span>VPN IP:</span>
+          <span id="vpn-ip" class="glow">---.---.---.---</span>
+        </div>
+        <div class="info-row">
+          <span>Location:</span>
+          <span id="vpn-location" class="glow">Unknown</span>
+        </div>
+      </div>
+      <div style="margin: 15px 0;">
+        <div style="margin-bottom: 5px;">Select Server:</div>
+        <select id="vpn-server" style="width: 100%; background: #000; border: 1px solid #0f0; color: #0f0; padding: 8px; border-radius: 3px;">
+          <option>🇺🇸 USA - New York</option>
+          <option>🇬🇧 UK - London</option>
+          <option>🇩🇪 Germany - Berlin</option>
+          <option>🇯🇵 Japan - Tokyo</option>
+          <option>🇷🇺 Russia - Moscow</option>
+          <option>🇨🇳 China - Beijing</option>
+          <option>🇧🇷 Brazil - São Paulo</option>
+          <option>🏴 Iceland - Reykjavik (Max Privacy)</option>
+        </select>
+      </div>
+      <div id="vpn-log" style="height: 120px; overflow-y: auto; border: 1px solid #0f0; padding: 8px; margin: 10px 0; border-radius: 3px; background: rgba(0,255,0,0.05); font-size: 12px;">
+        <div>VPN client initialized...</div>
+        <div>Ready to connect...</div>
+      </div>
+      <button class="btn" onclick="toggleVPN()"><i class="fas fa-power-off"></i> Connect VPN</button>
+      <button class="btn" onclick="changeVPNServer()"><i class="fas fa-sync"></i> Change Server</button>
+    </div>
+  </div>
+
+  <!-- نافذة Webcam Hijacker -->
+  <div id="webcam-hijacker" class="window" style="top: 350px; left: 200px; width: 550px; height: 500px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-video" style="margin-left: 8px;"></i>
+        <span>Remote Webcam Access</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('webcam-hijacker')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('webcam-hijacker')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Cameras Found:</span>
+          <span id="webcam-count" class="glow">0</span>
+        </div>
+        <div class="info-row">
+          <span>Stream Status:</span>
+          <span id="stream-status" class="glow">Offline</span>
+        </div>
+      </div>
+      <div id="webcam-feed" style="width: 100%; height: 280px; border: 2px solid #0f0; margin: 10px 0; background: #000; display: flex; align-items: center; justify-content: center; border-radius: 3px; position: relative; overflow: hidden;">
+        <div style="text-align: center; color: #0f0;">
+          <div style="font-size: 48px; margin-bottom: 10px;"><i class="fas fa-video-slash"></i></div>
+          <div class="glow">No Active Stream</div>
+        </div>
+      </div>
+      <button class="btn" onclick="scanWebcams()"><i class="fas fa-search"></i> Scan for Cameras</button>
+      <button class="btn" onclick="hijackWebcam()"><i class="fas fa-eye"></i> Start Streaming</button>
+      <button class="btn" onclick="recordWebcam()"><i class="fas fa-record-vinyl"></i> Record</button>
+    </div>
+  </div>
+
+  <!-- نافذة Phone Tracker -->
+  <div id="phone-tracker" class="window" style="top: 400px; left: 800px; width: 550px; height: 500px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-mobile-alt" style="margin-left: 8px;"></i>
+        <span>Phone Location Tracker</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('phone-tracker')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('phone-tracker')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div style="margin: 10px 0;">
+        <div style="margin-bottom: 5px;">Enter Phone Number:</div>
+        <input type="text" id="phone-number" value="+1 (555) 123-4567" style="width: 100%; background: #000; border: 1px solid #0f0; color: #0f0; padding: 8px; font-family: monospace; border-radius: 3px;">
+      </div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Status:</span>
+          <span id="track-status" class="glow">Ready</span>
+        </div>
+        <div class="info-row">
+          <span>Location:</span>
+          <span id="phone-location" class="glow">Unknown</span>
+        </div>
+        <div class="info-row">
+          <span>Carrier:</span>
+          <span id="phone-carrier" class="glow">--</span>
+        </div>
+        <div class="info-row">
+          <span>Device:</span>
+          <span id="phone-device" class="glow">--</span>
+        </div>
+      </div>
+      <div class="map-container" id="phone-map">
+        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+          <div style="font-size: 36px; color: #0f0; margin-bottom: 10px;"><i class="fas fa-map-marked-alt"></i></div>
+          <div class="glow">Waiting for tracking...</div>
+        </div>
+      </div>
+      <button class="btn" onclick="trackPhone()"><i class="fas fa-search-location"></i> Track Location</button>
+      <button class="btn" onclick="interceptCalls()"><i class="fas fa-phone-volume"></i> Intercept Calls</button>
+      <button class="btn" onclick="readMessages()"><i class="fas fa-sms"></i> Read Messages</button>
+    </div>
+  </div>
+
+  <!-- نافذة Voice Changer -->
+  <div id="voice-changer" class="window" style="top: 450px; left: 250px; width: 500px; height: 450px;">
+    <div class="window-header">
+      <div class="window-title">
+        <i class="fas fa-microphone" style="margin-left: 8px;"></i>
+        <span>Real-Time Voice Modulator</span>
+      </div>
+      <div class="window-controls">
+        <div class="window-control" onclick="minimizeWindow('voice-changer')"><i class="fas fa-minus"></i></div>
+        <div class="window-control" onclick="closeWindow('voice-changer')"><i class="fas fa-times"></i></div>
+      </div>
+    </div>
+    <div class="window-content">
+      <div class="scan-line"></div>
+      <div style="margin: 15px 0;">
+        <div style="margin-bottom: 5px;">Voice Profile:</div>
+        <select id="voice-profile" style="width: 100%; background: #000; border: 1px solid #0f0; color: #0f0; padding: 8px; border-radius: 3px;">
+          <option>🎭 Original Voice</option>
+          <option>👨 Deep Male Voice</option>
+          <option>👩 Female Voice</option>
+          <option>👶 Child Voice</option>
+          <option>🤖 Robot Voice</option>
+          <option>👹 Demon Voice</option>
+          <option>👽 Alien Voice</option>
+          <option>📻 Radio Voice</option>
+        </select>
+      </div>
+      <div class="info-panel">
+        <div class="info-row">
+          <span>Pitch:</span>
+          <input type="range" min="-12" max="12" value="0" id="pitch-slider" style="flex: 1;">
+          <span id="pitch-value">0</span>
+        </div>
+        <div class="info-row">
+          <span>Speed:</span>
+          <input type="range" min="50" max="200" value="100" id="speed-slider" style="flex: 1;">
+          <span id="speed-value">100%</span>
+        </div>
+        <div class="info-row">
+          <span>Echo:</span>
+          <input type="range" min="0" max="100" value="0" id="echo-slider" style="flex: 1;">
+          <span id="echo-value">0%</span>
+        </div>
+      </div>
+      <div style="height: 100px; border: 1px solid #0f0; margin: 15px 0; display: flex; align-items: center; justify-content: center; background: rgba(0,255,0,0.05); border-radius: 3px;">
+        <div style="text-align: center;">
+          <div style="font-size: 48px; color: #0f0; animation: pulse-dot 1s infinite;"><i class="fas fa-microphone-alt"></i></div>
+          <div id="voice-status" class="glow">Ready to modulate</div>
+        </div>
+      </div>
+      <button class="btn" onclick="startVoiceChange()"><i class="fas fa-play"></i> Start Modulation</button>
+      <button class="btn" onclick="testVoice()"><i class="fas fa-volume-up"></i> Test Voice</button>
+      <button class="btn" onclick="saveVoiceProfile()"><i class="fas fa-save"></i> Save Profile</button>
+    </div>
+  </div>
+
+  <!-- قائمة البداية -->
+  <div id="start-menu">
+    <div class="menu-section">
+      <h3><i class="fas fa-bolt"></i> Quick Actions</h3>
+      <div class="menu-item" onclick="openAllWindows()"><i class="fas fa-folder-open"></i> Open All Windows</div>
+      <div class="menu-item" onclick="closeAllWindows()"><i class="fas fa-times"></i> Close All Windows</div>
+      <div class="menu-item" onclick="minimizeAll()"><i class="fas fa-window-minimize"></i> Minimize All</div>
+    </div>
+    <div class="menu-section">
+      <h3><i class="fas fa-tools"></i> System Tools</h3>
+      <div class="menu-item" onclick="toggleFullscreen()"><i class="fas fa-expand"></i> Toggle Fullscreen</div>
+      <div class="menu-item" onclick="toggleMatrixRain()"><i class="fas fa-cloud-rain"></i> Matrix Rain Effect</div>
+      <div class="menu-item" onclick="playHackSound()"><i class="fas fa-volume-up"></i> Sound Effects</div>
+    </div>
+    <div class="menu-section">
+      <h3><i class="fas fa-crosshairs"></i> Attack Modes</h3>
+      <div class="menu-item" onclick="autoHackMode()"><i class="fas fa-robot"></i> Auto-Hack Mode</div>
+      <div class="menu-item" onclick="randomScenario()"><i class="fas fa-dice"></i> Random Scenario</div>
+      <div class="menu-item" onclick="showAlert('System Breach', 'CRITICAL: Unauthorized access detected!')"><i class="fas fa-exclamation-triangle"></i> Trigger Alert</div>
+    </div>
+  </div>
+
+  <!-- شريط المهام -->
+  <div id="taskbar">
+    <button id="start-button" onclick="toggleStartMenu()"><i class="fas fa-terminal"></i> H4CK3R</button>
+    <div id="taskbar-items" style="display: flex; flex: 1; overflow-x: auto;"></div>
+    <div id="taskbar-clock" style="color: #0f0; font-weight: bold; margin-left: auto; text-shadow: 0 0 5px #0f0;"><i class="far fa-clock"></i> 00:00:00</div>
+  </div>
+</div>
+
+<!-- النوافذ المنبثقة -->
+<div id="notification-container" style="position: fixed; top: 50px; right: 20px; z-index: 99999;"></div>
+
+<script>
+// ============ المتغيرات العامة ============
+let draggedWindow = null;
+let offsetX = 0;
+let offsetY = 0;
+let miningActive = false;
+let miningInterval = null;
+let crackingActive = false;
+let sniffingActive = false;
+let ddosActive = false;
+let matrixRainEnabled = true;
+let soundEnabled = true;
+
+// ============ Matrix Rain Effect ============
+function initMatrixRain() {
+  const canvas = document.getElementById('matrix-canvas');
+  const ctx = canvas.getContext('2d');
+  
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  
+  const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const charArray = chars.split('');
+  const fontSize = 14;
+  const columns = canvas.width / fontSize;
+  const drops = Array(Math.floor(columns)).fill(1);
+  
+  function draw() {
+    if (!matrixRainEnabled) return;
+    
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    ctx.fillStyle = '#0F0';
+    ctx.font = fontSize + 'px monospace';
+    
+    for (let i = 0; i < drops.length; i++) {
+      const text = charArray[Math.floor(Math.random() * charArray.length)];
+      ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+      
+      if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+        drops[i] = 0;
+      }
+      drops[i]++;
+    }
+  }
+  
+  setInterval(draw, 33);
+}
+
+// ============ نظام السحب للنوافذ ============
+document.addEventListener('DOMContentLoaded', function() {
+  const windows = document.querySelectorAll('.window');
+  
+  windows.forEach(win => {
+    makeWindowDraggable(win);
+  });
+  
+  // تهيئة Matrix Rain
+  initMatrixRain();
+  
+  // إزالة شاشة التحميل
+  setTimeout(() => {
+    document.getElementById('loading-screen').style.display = 'none';
+    showNotification('System Ready', 'All systems initialized successfully!');
+  }, 3000);
+  
+  // تحديث الساعة
+  updateClock();
+  setInterval(updateClock, 1000);
+  
+  // إضافة keylogger
+  document.addEventListener('keypress', function(e) {
+    logKey(e.key);
+  });
+});
+
+function makeWindowDraggable(win) {
+  const header = win.querySelector('.window-header');
+  let isDragging = false;
+  let currentX;
+  let currentY;
+  let initialX;
+  let initialY;
+  
+  header.addEventListener('mousedown', dragStart);
+  header.addEventListener('touchstart', dragStart);
+  
+  function dragStart(e) {
+    if (e.target.classList.contains('window-control')) return;
+    
+    isDragging = true;
+    draggedWindow = win;
+    win.classList.add('dragging');
+    win.style.zIndex = getHighestZIndex() + 1;
+    
+    if (e.type === 'touchstart') {
+      initialX = e.touches[0].clientX - win.offsetLeft;
+      initialY = e.touches[0].clientY - win.offsetTop;
+    } else {
+      initialX = e.clientX - win.offsetLeft;
+      initialY = e.clientY - win.offsetTop;
+    }
+    
+    document.addEventListener('mousemove', drag);
+    document.addEventListener('mouseup', dragEnd);
+    document.addEventListener('touchmove', drag);
+    document.addEventListener('touchend', dragEnd);
+  }
+  
+  function drag(e) {
+    if (!isDragging) return;
+    
+    e.preventDefault();
+    
+    if (e.type === 'touchmove') {
+      currentX = e.touches[0].clientX - initialX;
+      currentY = e.touches[0].clientY - initialY;
+    } else {
+      currentX = e.clientX - initialX;
+      currentY = e.clientY - initialY;
+    }
+    
+    const maxX = window.innerWidth - win.offsetWidth;
+    const maxY = window.innerHeight - win.offsetHeight - 40;
+    
+    currentX = Math.max(0, Math.min(currentX, maxX));
+    currentY = Math.max(0, Math.min(currentY, maxY));
+    
+    win.style.left = currentX + 'px';
+    win.style.top = currentY + 'px';
+  }
+  
+  function dragEnd() {
+    isDragging = false;
+    win.classList.remove('dragging');
+    draggedWindow = null;
+    document.removeEventListener('mousemove', drag);
+    document.removeEventListener('mouseup', dragEnd);
+    document.removeEventListener('touchmove', drag);
+    document.removeEventListener('touchend', dragEnd);
+  }
+}
+
+function stopDrag() {
+  // Kept for compatibility
+}
+
+function getHighestZIndex() {
+  const windows = document.querySelectorAll('.window');
+  let highest = 1000;
+  windows.forEach(win => {
+    const z = parseInt(window.getComputedStyle(win).zIndex) || 0;
+    if (z > highest) highest = z;
+  });
+  return highest;
+}
+
+// ============ إدارة النوافذ ============
+function openWindow(windowId) {
+  const win = document.getElementById(windowId);
+  if (win) {
+    win.style.display = 'flex';
+    win.classList.add('active');
+    win.style.zIndex = getHighestZIndex() + 1;
+    addTaskbarItem(windowId);
+  }
+}
+
+function closeWindow(windowId) {
+  const win = document.getElementById(windowId);
+  if (win) {
+    win.classList.remove('active');
+    win.style.display = 'none';
+    removeTaskbarItem(windowId);
+  }
+}
+
+function minimizeWindow(windowId) {
+  const win = document.getElementById(windowId);
+  if (win) {
+    win.classList.remove('active');
+    updateTaskbarItem(windowId, false);
+  }
+}
+
+function addTaskbarItem(windowId) {
+  const taskbarItems = document.getElementById('taskbar-items');
+  if (document.getElementById('taskbar-' + windowId)) {
+    updateTaskbarItem(windowId, true);
+    return;
+  }
+  
+  const window = document.getElementById(windowId);
+  const title = window.querySelector('.window-title').textContent.trim();
+  
+  const item = document.createElement('div');
+  item.className = 'taskbar-item active';
+  item.id = 'taskbar-' + windowId;
+  item.textContent = title;
+  item.onclick = () => toggleWindow(windowId);
+  taskbarItems.appendChild(item);
+}
+
+function removeTaskbarItem(windowId) {
+  const item = document.getElementById('taskbar-' + windowId);
+  if (item) item.remove();
+}
+
+function updateTaskbarItem(windowId, active) {
+  const item = document.getElementById('taskbar-' + windowId);
+  if (item) {
+    if (active) {
+      item.classList.add('active');
+    } else {
+      item.classList.remove('active');
+    }
+  }
+}
+
+function toggleWindow(windowId) {
+  const win = document.getElementById(windowId);
+  if (win) {
+    if (win.classList.contains('active')) {
+      minimizeWindow(windowId);
+    } else {
+      openWindow(windowId);
+    }
+  }
+}
+
+// ============ قائمة البداية ============
+function toggleStartMenu() {
+  document.getElementById('start-menu').classList.toggle('active');
+}
+
+function openAllWindows() {
+  const windowIds = ['program-console', 'network-scanner', 'bitcoin-miner', 'password-cracker', 
+                     'nuclear-plant', 'remote-connection', 'compiler', 'packet-sniffer', 
+                     'sql-injector', 'ddos-panel', 'keylogger', 'system-monitor', 
+                     'file-explorer', 'exploit-kit', 'encryption-tool', 'wifi-hacker',
+                     'ransomware-builder', 'darkweb-browser', 'email-spoofer', 'vpn-tunnel',
+                     'webcam-hijacker', 'phone-tracker', 'voice-changer'];
+  windowIds.forEach(id => openWindow(id));
+  toggleStartMenu();
+  showNotification('All Systems Online', 'All hacking tools activated!');
+}
+
+function closeAllWindows() {
+  document.querySelectorAll('.window').forEach(w => {
+    w.classList.remove('active');
+  });
+  document.getElementById('taskbar-items').innerHTML = '';
+  toggleStartMenu();
+}
+
+function minimizeAll() {
+  document.querySelectorAll('.window.active').forEach(w => {
+    const id = w.id;
+    minimizeWindow(id);
+  });
+  toggleStartMenu();
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen();
+  } else {
+    document.exitFullscreen();
+  }
+  toggleStartMenu();
+}
+
+function toggleMatrixRain() {
+  matrixRainEnabled = !matrixRainEnabled;
+  showNotification('Matrix Rain', matrixRainEnabled ? 'Enabled' : 'Disabled');
+  toggleStartMenu();
+}
+
+function playHackSound() {
+  soundEnabled = !soundEnabled;
+  showNotification('Sound Effects', soundEnabled ? 'Enabled' : 'Disabled');
+  toggleStartMenu();
+}
+
+function autoHackMode() {
+  showNotification('Auto-Hack Mode', 'Initiating automated penetration testing...');
+  toggleStartMenu();
+  
+  setTimeout(() => openWindow('network-scanner'), 500);
+  setTimeout(() => scanNetwork(), 1500);
+  setTimeout(() => openWindow('password-cracker'), 3000);
+  setTimeout(() => startCracking(), 4000);
+  setTimeout(() => openWindow('sql-injector'), 6000);
+  setTimeout(() => executeSQLInjection(), 7000);
+}
+
+function randomScenario() {
+  const scenarios = [
+    () => { openWindow('ddos-panel'); startDDoS(); },
+    () => { openWindow('exploit-kit'); },
+    () => { openWindow('packet-sniffer'); startSniffing(); },
+    () => { openWindow('bitcoin-miner'); toggleMining(); }
+  ];
+  
+  const random = scenarios[Math.floor(Math.random() * scenarios.length)];
+  random();
+  toggleStartMenu();
+}
+
+// ============ Terminal Commands ============
+function handleCommand(e) {
+  if (e.key === 'Enter') {
+    const input = e.target;
+    const command = input.value.trim().toLowerCase();
+    const content = document.getElementById('console-content');
+    
+    const cmdLine = document.createElement('div');
+    cmdLine.className = 'terminal-line';
+    cmdLine.innerHTML = `<span class="prompt">root@darknet:~#</span> ${input.value}`;
+    content.insertBefore(cmdLine, content.querySelector('.input-line'));
+    
+    let response = '';
+    switch(command) {
+      case 'help':
+        response = '<span class="glow">Available commands:</span><br>help, scan, hack, nmap, exploit, crack, inject, ddos, mine, status, whoami, clear';
+        break;
+      case 'scan':
+      case 'nmap':
+        response = 'Scanning network...<br><span class="glow">Found 247 open ports</span><br>Vulnerabilities detected: 34<br>Exploitable targets: 12';
+        openWindow('network-scanner');
+        setTimeout(scanNetwork, 500);
+        break;
+      case 'hack':
+      case 'exploit':
+        response = '<span class="success glow">Initiating hack sequence...</span><br>[✓] Bypassing firewall<br>[✓] Escalating privileges<br>[✓] Root access obtained<br><span class="success glow">[PWNED]</span>';
+        break;
+      case 'crack':
+        response = 'Launching password cracker...';
+        openWindow('password-cracker');
+        setTimeout(startCracking, 500);
+        break;
+      case 'inject':
+        response = 'Starting SQL injection attack...';
+        openWindow('sql-injector');
+        setTimeout(executeSQLInjection, 500);
+        break;
+      case 'ddos':
+        response = 'Preparing DDoS attack...';
+        openWindow('ddos-panel');
+        setTimeout(startDDoS, 500);
+        break;
+      case 'mine':
+        response = 'Starting cryptocurrency mining...';
+        openWindow('bitcoin-miner');
+        setTimeout(toggleMining, 500);
+        break;
+      case 'status':
+        response = '<span class="glow">System Status:</span><br>OS: Kali Linux 2024.1<br>CPU: 78%<br>RAM: 4.2GB / 16GB<br>Network: 1000 Mbps<br>Active Exploits: 7<br>Compromised Systems: 42';
+        break;
+      case 'whoami':
+        response = '<span class="glow">root</span><br>UID: 0<br>GID: 0<br>Groups: root,sudo,hackers<br>Shell: /bin/bash';
+        break;
+      case 'clear':
+        content.querySelectorAll('.terminal-line').forEach(line => {
+          if (!line.classList.contains('input-line')) {
+            line.remove();
+          }
+        });
+        input.value = '';
+        return;
+      case 'exit':
+        response = '<span class="error">Access denied. You cannot escape.</span>';
+        break;
+      default:
+        response = `<span class="error">Command not found: ${command}</span><br>Type 'help' for available commands`;
+    }
+    
+    const responseLine = document.createElement('div');
+    responseLine.className = 'terminal-line';
+    responseLine.innerHTML = response;
+    content.insertBefore(responseLine, content.querySelector('.input-line'));
+    
+    input.value = '';
+    content.scrollTop = content.scrollHeight;
+  }
+}
+
+// ============ Network Scanner ============
+function scanNetwork() {
+  const map = document.getElementById('network-map');
+  const results = document.getElementById('port-scan-results');
+  map.innerHTML = '';
+  results.innerHTML = '<div class="glow">Scanning network topology...</div>';
+  
+  let devices = 0;
+  const scanInterval = setInterval(() => {
+    devices++;
+    document.getElementById('devices-found').textContent = devices;
+    
+    const node = document.createElement('div');
+    node.className = 'network-node';
+    node.style.animation = 'pulse-node 1s infinite';
+    node.title = `192.168.1.${100 + devices}`;
+    map.appendChild(node);
+    
+    if (devices >= 15) {
+      clearInterval(scanInterval);
+      showNotification('Network Scan Complete', `Found ${devices} devices`);
+    }
+  }, 300);
+}
+
+function portScan() {
+  const results = document.getElementById('port-scan-results');
+  results.innerHTML = '';
+  
+  const commonPorts = [21, 22, 23, 25, 53, 80, 110, 143, 443, 445, 3306, 3389, 8080];
+  
+  commonPorts.forEach((port, index) => {
+    setTimeout(() => {
+      const item = document.createElement('div');
+      item.className = 'port-item ' + (Math.random() > 0.3 ? 'open' : 'closed');
+      item.textContent = `Port ${port}: ${item.classList.contains('open') ? 'OPEN' : 'CLOSED'}`;
+      results.appendChild(item);
+    }, index * 200);
+  });
+}
+
+// ============ Bitcoin Mining ============
+function toggleMining() {
+  miningActive = !miningActive;
+  const btn = event.target;
+  
+  if (miningActive) {
+    btn.textContent = '⏹️ Stop Mining';
+    let progress = 0;
+    let hashRate = 0;
+    let blocks = 0;
+    let btc = 0.00000000;
+    
+    miningInterval = setInterval(() => {
+      progress = (progress + Math.random() * 3) % 100;
+      hashRate = Math.floor(Math.random() * 500) + 300;
+      
+      document.getElementById('mining-progress').style.width = progress + '%';
+      document.getElementById('hash-rate').textContent = hashRate + ' MH/s';
+      
+      if (Math.random() > 0.85) {
+        blocks++;
+        btc += 0.00000001;
+        document.getElementById('blocks-mined').textContent = blocks;
+        document.getElementById('btc-earned').textContent = btc.toFixed(8);
+        
+        const log = document.getElementById('mining-log');
+        const newLine = document.createElement('div');
+        newLine.className = 'glow';
+        newLine.textContent = `✓ Block #${blocks} mined! Hash: ${generateHash()} +0.00000001 BTC`;
+        log.appendChild(newLine);
+        log.scrollTop = log.scrollHeight;
+        
+        if (blocks % 5 === 0) {
+          showNotification('Mining Success', `${blocks} blocks mined!`);
+        }
+      }
+    }, 400);
+  } else {
+    btn.textContent = '⚡ Start Mining';
+    clearInterval(miningInterval);
+  }
+}
+
+function generateHash() {
+  return Array(64).fill(0).map(() => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+}
+
+function showWallet() {
+  showNotification('Wallet Balance', document.getElementById('btc-earned').textContent + ' BTC');
+}
+
+// ============ Password Cracker ============
+function startCracking() {
+  if (crackingActive) return;
+  crackingActive = true;
+  
+  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*';
+  let progress = 0;
+  let password = '';
+  let attempts = 0;
+  const targetLength = 8;
+  
+  document.getElementById('crack-status').innerHTML = 'Status: <span class="glow">Brute forcing...</span>';
+  
+  const interval = setInterval(() => {
+    progress += Math.random() * 2;
+    attempts += Math.floor(Math.random() * 10000);
+    if (progress > 100) progress = 100;
+    
+    document.getElementById('crack-progress-bar').style.width = progress + '%';
+    document.getElementById('crack-progress').textContent = Math.floor(progress) + '%';
+    document.getElementById('crack-attempts').textContent = attempts.toLocaleString();
+    
+    if (password.length < targetLength) {
+      password += chars[Math.floor(Math.random() * chars.length)];
+      document.getElementById('password-display').textContent = password + '*'.repeat(targetLength - password.length);
+    }
+    
+    if (progress >= 100) {
+      clearInterval(interval);
+      password = 'P@ssw0rd';
+      document.getElementById('password-display').textContent = password;
+      document.getElementById('crack-status').innerHTML = 'Status: <span class="success glow">PASSWORD CRACKED!</span>';
+      showNotification('Success!', `Password found: ${password}`);
+      crackingActive = false;
+    }
+  }, 150);
+}
+
+function dictionaryAttack() {
+  showNotification('Dictionary Attack', 'Loading wordlist with 10M entries...');
+  setTimeout(startCracking, 1000);
+}
+
+// ============ Nuclear Plant ============
+function emergencyShutdown() {
+  showAlert('Emergency Shutdown', 'Initiating reactor emergency shutdown sequence!');
+  document.getElementById('reactor-1').textContent = '0°C';
+  document.getElementById('reactor-2').textContent = '0°C';
+  document.getElementById('reactor-1').className = 'glow';
+  document.getElementById('reactor-2').className = 'glow';
+}
+
+function increasePower() {
+  const current = parseInt(document.getElementById('power-output').textContent);
+  document.getElementById('power-output').textContent = (current + 0.5) + ' GW';
+  showNotification('Power Increased', 'Reactor output increased');
+}
+
+// ============ Packet Sniffer ============
+function startSniffing() {
+  if (sniffingActive) return;
+  sniffingActive = true;
+  
+  let packetCount = 0;
+  const packetList = document.getElementById('packet-list');
+  
+  const sniffInterval = setInterval(() => {
+    packetCount++;
+    document.getElementById('packets-captured').textContent = packetCount;
+    
+    const packet = document.createElement('div');
+    packet.className = 'packet';
+    const protocols = ['TCP', 'UDP', 'HTTP', 'HTTPS', 'DNS', 'SSH'];
+    const protocol = protocols[Math.floor(Math.random() * protocols.length)];
+    packet.innerHTML = `[${new Date().toLocaleTimeString()}] ${protocol} | ${generateIP()} → ${generateIP()} | ${Math.floor(Math.random() * 1500)} bytes`;
+    packetList.appendChild(packet);
+    packetList.scrollTop = packetList.scrollHeight;
+    
+    if (packetList.children.length > 50) {
+      packetList.removeChild(packetList.firstChild);
+    }
+  }, 800);
+  
+  setTimeout(() => {
+    clearInterval(sniffInterval);
+    sniffingActive = false;
+  }, 30000);
+}
+
+function stopSniffing() {
+  sniffingActive = false;
+  showNotification('Capture Stopped', 'Packet capture terminated');
+}
+
+function generateIP() {
+  return `${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
+}
+
+// ============ SQL Injector ============
+function executeSQLInjection() {
+  const results = document.getElementById('sql-results');
+  results.innerHTML = '<div class="glow">Executing injection...</div>';
+  
+  setTimeout(() => {
+    results.innerHTML = `
+      <div class="success glow">✓ Injection successful!</div>
+      <div>Extracted data:</div>
+      <div>- admin:$2y$10$abcd1234...</div>
+      <div>- user1:password123</div>
+      <div>- user2:qwerty456</div>
+      <div>- root:toor</div>
+      <div class="glow">Database: users</div>
+      <div>Tables: 12 | Records: 5,432</div>
+    `;
+    showNotification('SQL Injection', 'Database compromised!');
+  }, 2000);
+}
+
+function scanVulnerabilities() {
+  const results = document.getElementById('sql-results');
+  results.innerHTML = '<div class="glow">Scanning for SQL vulnerabilities...</div>';
+  
+  setTimeout(() => {
+    results.innerHTML = `
+      <div class="warning">⚠ Found 7 SQL injection points:</div>
+      <div>- login.php (POST parameter 'username')</div>
+      <div>- search.php (GET parameter 'q')</div>
+      <div>- profile.php (GET parameter 'id')</div>
+      <div class="success glow">All parameters are exploitable!</div>
+    `;
+  }, 1500);
+}
+
+// ============ DDoS Panel ============
+function startDDoS() {
+  if (ddosActive) return;
+  ddosActive = true;
+  
+  const waves = document.getElementById('ddos-waves');
+  const target = document.getElementById('ddos-target').value;
+  let rate = 0;
+  
+  document.getElementById('ddos-status').innerHTML = '<span class="error glow">ATTACKING</span>';
+  
+  const ddosInterval = setInterval(() => {
+    rate = Math.floor(Math.random() * 100000) + 50000;
+    document.getElementById('ddos-rate').textContent = rate.toLocaleString();
+    
+    const wave = document.createElement('div');
+    wave.className = 'attack-wave';
+    waves.appendChild(wave);
+    
+    if (waves.children.length > 50) {
+      waves.removeChild(waves.firstChild);
+    }
+    
+    waves.scrollTop = waves.scrollHeight;
+  }, 100);
+  
+  setTimeout(() => {
+    clearInterval(ddosInterval);
+    ddosActive = false;
+    document.getElementById('ddos-status').textContent = 'Complete';
+    showAlert('DDoS Complete', `Target ${target} is down!`);
+  }, 15000);
+}
+
+function stopDDoS() {
+  ddosActive = false;
+  document.getElementById('ddos-status').textContent = 'Stopped';
+  showNotification('Attack Stopped', 'DDoS attack terminated');
+}
+
+// ============ Keylogger ============
+let keyCount = 0;
+function logKey(key) {
+  keyCount++;
+  document.getElementById('keys-logged').textContent = keyCount;
+  
+  const log = document.getElementById('key-log');
+  const entry = document.createElement('div');
+  entry.textContent = `[${new Date().toLocaleTimeString()}] Key pressed: ${key}`;
+  log.appendChild(entry);
+  log.scrollTop = log.scrollHeight;
+  
+  if (log.children.length > 100) {
+    log.removeChild(log.firstChild);
+  }
+}
+
+function clearKeyLog() {
+  document.getElementById('key-log').innerHTML = '<div class="glow">Log cleared</div>';
+  keyCount = 0;
+  document.getElementById('keys-logged').textContent = '0';
+}
+
+function exportKeyLog() {
+  showNotification('Export Complete', 'Keylog saved to /root/keylogs/capture.txt');
+}
+
+// ============ System Monitor ============
+setInterval(() => {
+  const cpuUsage = Math.floor(Math.random() * 40) + 40;
+  const ramUsage = Math.floor(Math.random() * 30) + 50;
+  const networkIO = Math.floor(Math.random() * 1000) + 500;
+  
+  document.getElementById('cpu-usage').textContent = cpuUsage + '%';
+  document.getElementById('ram-usage').textContent = ramUsage + '%';
+  document.getElementById('network-io').textContent = networkIO + ' KB/s';
+  
+  // رسم الخطوط البيانية
+  const cpuGraph = document.getElementById('cpu-graph');
+  const ramGraph = document.getElementById('ram-graph');
+  
+  addGraphLine(cpuGraph, cpuUsage);
+  addGraphLine(ramGraph, ramUsage);
+}, 1000);
+
+function addGraphLine(container, value) {
+  const line = document.createElement('div');
+  line.className = 'graph-line';
+  line.style.height = value + '%';
+  line.style.left = (container.children.length * 3) + 'px';
+  container.appendChild(line);
+  
+  if (container.children.length > 100) {
+    container.removeChild(container.firstChild);
+    Array.from(container.children).forEach((child, index) => {
+      child.style.left = (index * 3) + 'px';
+    });
+  }
+}
+
+// ============ File Explorer ============
+function toggleFolder(element) {
+  const ul = element.querySelector('ul');
+  if (ul) {
+    ul.style.display = ul.style.display === 'none' ? 'block' : 'none';
+  }
+}
+
+function downloadFile() {
+  showNotification('Download Started', 'Downloading file via backdoor...');
+}
+
+function uploadMalware() {
+  showAlert('Upload Complete', 'Trojan successfully uploaded to target system!');
+}
+
+// ============ Exploit Kit ============
+let selectedExploit = null;
+function selectExploit(cve) {
+  selectedExploit = cve;
+  document.getElementById('exploit-status').innerHTML = `
+    <div class="glow">Selected: ${cve}</div>
+    <div>Preparing exploit payload...</div>
+    <div>Target validation required</div>
+  `;
+}
+
+function deployExploit() {
+  if (!selectedExploit) {
+    showNotification('Error', 'Please select an exploit first');
+    return;
+  }
+  
+  showNotification('Deploying Exploit', `Launching ${selectedExploit}...`);
+  
+  setTimeout(() => {
+    showAlert('Exploit Successful', 'Remote code execution achieved! Shell access granted.');
+  }, 3000);
+}
+
+// ============ Encryption Tool ============
+function encryptText() {
+  const plainText = document.getElementById('plain-text').value;
+  if (!plainText) {
+    showNotification('Error', 'Please enter text to encrypt');
+    return;
+  }
+  
+  const encrypted = btoa(plainText).split('').reverse().join('');
+  document.getElementById('encrypted-output').textContent = encrypted;
+  showNotification('Encrypted', 'Text encrypted successfully');
+}
+
+function decryptText() {
+  const encryptedText = document.getElementById('encrypted-output').textContent;
+  try {
+    const decrypted = atob(encryptedText.split('').reverse().join(''));
+    document.getElementById('plain-text').value = decrypted;
+    showNotification('Decrypted', 'Text decrypted successfully');
+  } catch(e) {
+    showNotification('Error', 'Invalid encrypted text');
+  }
+}
+
+// ============ Code Compiler ============
+function compileCode() {
+  let progress = 0;
+  const log = document.getElementById('compile-log');
+  log.innerHTML = '<div class="glow">Compiling...</div>';
+  
+  const compileInterval = setInterval(() => {
+    progress += Math.random() * 10;
+    if (progress > 100) progress = 100;
+    
+    document.getElementById('compile-progress').style.width = progress + '%';
+    
+    if (progress >= 100) {
+      clearInterval(compileInterval);
+      log.innerHTML = `
+        <div class="success glow">✓ Compilation successful</div>
+        <div>Output:</div>
+        <div class="glow">Hello Hacker World!</div>
+        <div>Process exited with code 0</div>
+      `;
+    }
+  }, 200);
+}
+
+// ============ إشعارات ============
+function showNotification(title, message) {
+  const container = document.getElementById('notification-container');
+  const notif = document.createElement('div');
+  notif.className = 'notification';
+  notif.innerHTML = `
+    <div style="font-weight: bold; margin-bottom: 5px; color: #0f0;">${title}</div>
+    <div>${message}</div>
+  `;
+  container.appendChild(notif);
+  
+  setTimeout(() => {
+    notif.style.animation = 'slideIn 0.5s ease-out reverse';
+    setTimeout(() => notif.remove(), 500);
+  }, 3000);
+}
+
+function showAlert(title, message) {
+  const alertPopup = document.createElement('div');
+  alertPopup.className = 'alert-popup active';
+  alertPopup.innerHTML = `
+    <div style="font-size: 24px; color: #f00; font-weight: bold; margin-bottom: 15px; text-shadow: 0 0 10px #f00;">
+      🚨 ${title}
+    </div>
+    <div style="color: #0f0; margin-bottom: 20px;">${message}</div>
+    <button class="btn" onclick="this.parentElement.remove()">OK</button>
+  `;
+  document.body.appendChild(alertPopup);
+  
+  setTimeout(() => {
+    alertPopup.remove();
+  }, 5000);
+}
+
+// ============ الساعة ============
+function updateClock() {
+  const now = new Date();
+  const time = now.toLocaleTimeString('en-US', { hour12: false });
+  document.getElementById('taskbar-clock').textContent = time;
+}
+
+// ============ تحديثات تلقائية ============
+setInterval(() => {
+  // تحديث المفاعل النووي
+  document.getElementById('reactor-1').textContent = (95 + Math.random() * 10).toFixed(0) + '°C';
+  document.getElementById('reactor-2').textContent = (93 + Math.random() * 10).toFixed(0) + '°C';
+  document.getElementById('coolant').textContent = (85 + Math.random() * 10).toFixed(0) + '%';
+  document.getElementById('pressure').textContent = (150 + Math.random() * 10).toFixed(0) + ' PSI';
+  document.getElementById('radiation').textContent = (0.3 + Math.random() * 0.5).toFixed(2) + ' Sv/h';
+  document.getElementById('power-output').textContent = (2.0 + Math.random() * 0.8).toFixed(1) + ' GW';
+}, 2000);
+
+// تحديث الاتصال عن بعد
+setInterval(() => {
+  const remote = document.getElementById('remote-content');
+  const messages = [
+    '<span class="glow">→ Receiving encrypted packet...</span>',
+    '→ Processing authentication token...',
+    '<span class="success">→ Command executed successfully</span>',
+    '<span class="glow">→ Maintaining connection...</span>',
+    '→ Heartbeat: OK',
+    '<span class="warning">→ Firewall bypass active</span>'
+  ];
+  
+  if (Math.random() > 0.6) {
+    const newLine = document.createElement('div');
+    newLine.className = 'terminal-line';
+    newLine.innerHTML = messages[Math.floor(Math.random() * messages.length)];
+    remote.appendChild(newLine);
+    
+    if (remote.children.length > 25) {
+      remote.removeChild(remote.children[0]);
+    }
+    remote.scrollTop = remote.scrollHeight;
+  }
+}, 2500);
+
+// إغلاق قائمة البداية عند النقر خارجها
+document.addEventListener('click', (e) => {
+  const startMenu = document.getElementById('start-menu');
+  const startButton = document.getElementById('start-button');
+  
+  if (!startMenu.contains(e.target) && e.target !== startButton) {
+    startMenu.classList.remove('active');
+  }
+});
+
+// تحديث موضع النوافذ عند تغيير حجم الشاشة
+window.addEventListener('resize', () => {
+  document.querySelectorAll('.window.active').forEach(win => {
+    const rect = win.getBoundingClientRect();
+    const maxX = window.innerWidth - win.offsetWidth;
+    const maxY = window.innerHeight - win.offsetHeight - 40;
+    
+    if (rect.left > maxX) {
+      win.style.left = Math.max(0, maxX) + 'px';
+    }
+    if (rect.top > maxY) {
+      win.style.top = Math.max(0, maxY) + 'px';
+    }
+  });
+});
+
+// ============ WiFi Hacker ============
+function scanWiFi() {
+  const list = document.getElementById('wifi-list');
+  list.innerHTML = '<div class="glow">Scanning for WiFi networks...</div>';
+  document.getElementById('wifi-status').textContent = 'Scanning...';
+  
+  setTimeout(() => {
+    const networks = [
+      { name: 'Home_Network_5G', signal: '****', security: 'WPA2', mac: 'A4:B2:C8:D1:E5:F3' },
+      { name: 'TP-Link_Guest', signal: '***', security: 'WPA', mac: 'B8:C3:D9:E2:F6:A1' },
+      { name: 'FBI_Surveillance_Van', signal: '*****', security: 'WPA3', mac: 'C9:D4:EA:F3:A7:B2' },
+      { name: 'Starbucks_WiFi', signal: '**', security: 'Open', mac: 'DA:E5:FB:A4:B8:C3' },
+      { name: 'ATT-WiFi-7432', signal: '****', security: 'WPA2', mac: 'EB:F6:AC:B5:C9:D4' },
+      { name: 'NETGEAR_24G', signal: '***', security: 'WPA2', mac: 'FC:A7:BD:C6:DA:E5' }
+    ];
+    
+    list.innerHTML = '';
+    networks.forEach((net, i) => {
+      const item = document.createElement('div');
+      item.style.cssText = 'padding: 8px; margin: 5px 0; border: 1px solid #0f0; border-radius: 3px; background: rgba(0,255,0,0.05); cursor: pointer;';
+      item.innerHTML = `
+        <div style="display: flex; justify-content: space-between;">
+          <div><strong>${net.name}</strong> ${net.signal}</div>
+          <div style="font-size: 11px;">${net.security}</div>
+        </div>
+        <div style="font-size: 10px; color: #666;">MAC: ${net.mac}</div>
+      `;
+      item.onclick = () => {
+        document.querySelectorAll('#wifi-list > div').forEach(d => d.style.background = 'rgba(0,255,0,0.05)');
+        item.style.background = 'rgba(0,255,0,0.2)';
+      };
+      list.appendChild(item);
+    });
+    
+    document.getElementById('wifi-count').textContent = networks.length;
+    document.getElementById('wifi-status').textContent = 'Ready';
+    showNotification('WiFi Scan Complete', `Found ${networks.length} networks`);
+  }, 2000);
+}
+
+function hackWiFi() {
+  document.getElementById('wifi-status').textContent = 'Cracking...';
+  let progress = 0;
+  
+  const crackInterval = setInterval(() => {
+    progress += Math.random() * 15;
+    if (progress > 100) progress = 100;
+    
+    if (progress >= 100) {
+      clearInterval(crackInterval);
+      document.getElementById('wifi-status').innerHTML = '<span class="success glow">PASSWORD CRACKED!</span>';
+      showAlert('WiFi Hacked!', 'Password: SuperSecret123!');
+    }
+  }, 300);
+}
+
+// ============ Ransomware Builder ============
+function buildRansomware() {
+  const log = document.getElementById('ransom-log');
+  log.innerHTML = '';
+  let progress = 0;
+  
+  const messages = [
+    'Compiling malware core...',
+    'Adding encryption modules...',
+    'Implementing persistence mechanisms...',
+    'Obfuscating code...',
+    'Adding anti-debugging protection...',
+    'Creating payload...',
+    'Ransomware built successfully!'
+  ];
+  
+  let msgIndex = 0;
+  const buildInterval = setInterval(() => {
+    progress += Math.random() * 15;
+    if (progress > 100) progress = 100;
+    
+    document.getElementById('ransom-progress').style.width = progress + '%';
+    
+    if (msgIndex < messages.length) {
+      const msg = document.createElement('div');
+      msg.textContent = '> ' + messages[msgIndex];
+      log.appendChild(msg);
+      log.scrollTop = log.scrollHeight;
+      msgIndex++;
+    }
+    
+    if (progress >= 100) {
+      clearInterval(buildInterval);
+      showNotification('Build Complete', 'Ransomware payload ready for deployment');
+    }
+  }, 500);
+}
+
+function deployRansomware() {
+  showAlert('Ransomware Deployed', '🔒 Files are being encrypted...\n\nSend 5 BTC to recover your data!');
+}
+
+// ============ Dark Web Browser ============
+function browseDarkWeb() {
+  const content = document.getElementById('darkweb-content');
+  content.innerHTML = '<div class="glow" style="text-align: center;">Loading dark web content...</div>';
+  
+  setTimeout(() => {
+    const sites = [
+      { title: '🧅 DARK WEB MARKETPLACE 🧅', items: [
+        '💊 Pharmaceuticals - 0.05 BTC',
+        '💳 Stolen Credit Cards - 0.1 BTC',
+        '🔐 Zero-Day Exploits - 5 BTC',
+        '🎭 Fake IDs & Passports - 1.5 BTC',
+        '💻 Hacking Services - 0.5 BTC',
+        '🔫 Illegal Weapons - 2 BTC'
+      ]}
+    ];
+    
+    content.innerHTML = `<div class="glow" style="text-align: center; margin: 20px 0; font-size: 18px;">${sites[0].title}</div>`;
+    sites[0].items.forEach(item => {
+      const div = document.createElement('div');
+      div.style.cssText = 'border: 1px solid #0f0; padding: 10px; margin: 10px 0; background: rgba(0,255,0,0.05); cursor: pointer;';
+      div.innerHTML = `<div style="font-weight: bold;">${item.split(' - ')[0]}</div><div style="font-size: 11px;">${item}</div>`;
+      div.onclick = () => showNotification('Order Placed', 'Transaction initiated via Bitcoin');
+      content.appendChild(div);
+    });
+  }, 1500);
+}
+
+function refreshDarkWeb() {
+  browseDarkWeb();
+}
+
+// ============ Email Spoofer ============
+function sendSpoofedEmail() {
+  let progress = 0;
+  const progressBar = document.getElementById('spoof-progress');
+  
+  const sendInterval = setInterval(() => {
+    progress += Math.random() * 20;
+    if (progress > 100) progress = 100;
+    
+    progressBar.style.width = progress + '%';
+    
+    if (progress >= 100) {
+      clearInterval(sendInterval);
+      showAlert('Email Sent!', 'Spoofed email delivered successfully to target inbox');
+    }
+  }, 200);
+}
+
+function generatePhishingPage() {
+  showNotification('Phishing Page Generated', 'Clone page created at: http://evil-site.com/login');
+}
+
+// ============ VPN Tunnel ============
+let vpnConnected = false;
+
+function toggleVPN() {
+  const btn = event.target;
+  
+  if (!vpnConnected) {
+    document.getElementById('vpn-status').innerHTML = '<span class="success glow">Connected <span class="status-indicator"></span></span>';
+    document.getElementById('vpn-ip').textContent = generateRandomIP();
+    const server = document.getElementById('vpn-server').value;
+    document.getElementById('vpn-location').textContent = server.split(' - ')[1];
+    
+    const log = document.getElementById('vpn-log');
+    log.innerHTML += '<div class="glow">✓ Connecting to VPN server...</div>';
+    log.innerHTML += '<div class="success">✓ Tunnel established</div>';
+    log.innerHTML += '<div class="success">✓ IP address masked</div>';
+    log.scrollTop = log.scrollHeight;
+    
+    btn.innerHTML = '<i class="fas fa-power-off"></i> Disconnect VPN';
+    vpnConnected = true;
+    showNotification('VPN Connected', 'Your connection is now secure and anonymous');
+  } else {
+    document.getElementById('vpn-status').innerHTML = '<span class="warning">Disconnected</span>';
+    document.getElementById('vpn-ip').textContent = '---.---.---.---';
+    document.getElementById('vpn-location').textContent = 'Unknown';
+    
+    btn.innerHTML = '<i class="fas fa-power-off"></i> Connect VPN';
+    vpnConnected = false;
+    showNotification('VPN Disconnected', 'Using regular connection');
+  }
+}
+
+function changeVPNServer() {
+  if (vpnConnected) {
+    const server = document.getElementById('vpn-server').value;
+    document.getElementById('vpn-location').textContent = server.split(' - ')[1];
+    document.getElementById('vpn-ip').textContent = generateRandomIP();
+    showNotification('Server Changed', 'Connected to: ' + server);
+  }
+}
+
+function generateRandomIP() {
+  return Math.floor(Math.random() * 255) + '.' + 
+         Math.floor(Math.random() * 255) + '.' + 
+         Math.floor(Math.random() * 255) + '.' + 
+         Math.floor(Math.random() * 255);
+}
+
+// ============ Webcam Hijacker ============
+function scanWebcams() {
+  document.getElementById('webcam-count').textContent = '...';
+  setTimeout(() => {
+    const count = Math.floor(Math.random() * 10) + 5;
+    document.getElementById('webcam-count').textContent = count;
+    showNotification('Webcams Found', `Detected ${count} accessible cameras`);
+  }, 2000);
+}
+
+function hijackWebcam() {
+  const feed = document.getElementById('webcam-feed');
+  document.getElementById('stream-status').innerHTML = '<span class="success glow">Streaming <span class="status-indicator"></span></span>';
+  
+  feed.innerHTML = `
+    <div style="text-align: center; color: #0f0; width: 100%;">
+      <div style="font-size: 24px; margin: 20px 0;">📹 LIVE FEED</div>
+      <div class="glow" style="margin: 10px 0;">Target: Office Camera #1</div>
+      <div style="margin: 10px 0;">Location: Building A - Floor 3</div>
+      <div style="border: 2px solid #0f0; padding: 40px; margin: 20px; background: rgba(0,255,0,0.05);">
+        <div style="font-size: 48px; animation: blink 1s infinite;">●</div>
+        <div>RECORDING</div>
+      </div>
+      <div style="font-size: 11px; color: #666;">Stream Quality: 1080p | FPS: 30</div>
+    </div>
+  `;
+  showNotification('Webcam Hijacked', 'Live stream active');
+}
+
+function recordWebcam() {
+  showNotification('Recording Started', 'Saving video to: /var/captures/cam_' + Date.now() + '.mp4');
+}
+
+// ============ Phone Tracker ============
+function trackPhone() {
+  document.getElementById('track-status').textContent = 'Tracking...';
+  
+  setTimeout(() => {
+    const locations = [
+      { city: 'New York, NY', carrier: 'Verizon', device: 'iPhone 15 Pro' },
+      { city: 'Los Angeles, CA', carrier: 'AT&T', device: 'Samsung Galaxy S24' },
+      { city: 'Chicago, IL', carrier: 'T-Mobile', device: 'Google Pixel 8' },
+      { city: 'Houston, TX', carrier: 'Sprint', device: 'iPhone 14' }
+    ];
+    
+    const loc = locations[Math.floor(Math.random() * locations.length)];
+    
+    document.getElementById('track-status').innerHTML = '<span class="success glow">Located</span>';
+    document.getElementById('phone-location').textContent = loc.city;
+    document.getElementById('phone-carrier').textContent = loc.carrier;
+    document.getElementById('phone-device').textContent = loc.device;
+    
+    const map = document.getElementById('phone-map');
+    map.innerHTML = `
+      <div style="position: relative; width: 100%; height: 100%; background: linear-gradient(135deg, #001a00 0%, #003300 100%);">
+        <div class="map-marker" style="left: ${Math.random() * 90}%; top: ${Math.random() * 90}%;"></div>
+        <div style="position: absolute; bottom: 10px; left: 10px; font-size: 11px;">
+          <div class="glow">📍 Target Location: ${loc.city}</div>
+          <div>Accuracy: ${Math.floor(Math.random() * 50) + 10}m</div>
+        </div>
+      </div>
+    `;
+    
+    showNotification('Phone Located', `Target found in ${loc.city}`);
+  }, 3000);
+}
+
+function interceptCalls() {
+  showAlert('Call Intercepted', '📞 Incoming call intercepted:\nFrom: +1 (555) 987-6543\nTo: Target Phone\n\nRecording in progress...');
+}
+
+function readMessages() {
+  showAlert('Messages Retrieved', '💬 Last 5 SMS Messages:\n\n1. "Meet me at 8pm"\n2. "Did you get the package?"\n3. "Call me ASAP"\n4. "Password is: admin123"\n5. "Don\'t forget the meeting"');
+}
+
+// ============ Voice Changer ============
+function startVoiceChange() {
+  const status = document.getElementById('voice-status');
+  const profile = document.getElementById('voice-profile').value;
+  
+  status.innerHTML = '<span class="success glow">Modulating... <span class="status-indicator"></span></span>';
+  showNotification('Voice Modulation Active', 'Using profile: ' + profile);
+}
+
+function testVoice() {
+  const profile = document.getElementById('voice-profile').value;
+  showAlert('Voice Test', '🎤 Playing test audio with:\n' + profile + '\n\nPitch: ' + document.getElementById('pitch-value').textContent + '\nSpeed: ' + document.getElementById('speed-value').textContent);
+}
+
+function saveVoiceProfile() {
+  showNotification('Profile Saved', 'Voice profile saved successfully');
+}
+
+// تحديث قيم السلايدرز
+document.addEventListener('DOMContentLoaded', () => {
+  const pitchSlider = document.getElementById('pitch-slider');
+  const speedSlider = document.getElementById('speed-slider');
+  const echoSlider = document.getElementById('echo-slider');
+  
+  if (pitchSlider) {
+    pitchSlider.oninput = () => document.getElementById('pitch-value').textContent = pitchSlider.value;
+  }
+  if (speedSlider) {
+    speedSlider.oninput = () => document.getElementById('speed-value').textContent = speedSlider.value + '%';
+  }
+  if (echoSlider) {
+    echoSlider.oninput = () => document.getElementById('echo-value').textContent = echoSlider.value + '%';
+  }
+});
+
+// تهيئة عند تحميل الصفحة
+window.onload = () => {
+  openWindow('program-console');
+  
+  setTimeout(() => {
+    const content = document.getElementById('console-content');
+    const welcomeLine = document.createElement('div');
+    welcomeLine.className = 'terminal-line success glow';
+    welcomeLine.innerHTML = `
+      ════════════════════════════════════════<br>
+      ██╗  ██╗ █████╗  ██████╗██╗  ██╗███████╗██████╗ <br>
+      ██║  ██║██╔══██╗██╔════╝██║ ██╔╝██╔════╝██╔══██╗<br>
+      ███████║███████║██║     █████╔╝ █████╗  ██████╔╝<br>
+      ██╔══██║██╔══██║██║     ██╔═██╗ ██╔══╝  ██╔══██╗<br>
+      ██║  ██║██║  ██║╚██████╗██║  ██╗███████╗██║  ██║<br>
+      ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝<br>
+      ════════════════════════════════════════<br>
+      Advanced Penetration Testing Framework<br>
+      Type 'help' for available commands<br>
+      ════════════════════════════════════════
+    `;
+    content.insertBefore(welcomeLine, content.querySelector('.input-line'));
+  }, 500);
+};
+</script>
+
+</body>
+</html>
